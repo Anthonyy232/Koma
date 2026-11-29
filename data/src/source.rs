@@ -70,6 +70,8 @@ fs.write screenshots:/"
         frame: &Frame,
     ) -> Result<bool, DrawError> {
         let bad = || DrawError::Message(format!("`{surface}` cannot be drawn with {args:?}"));
+        // The canvas keeps what earlier draws left.
+        ctx.clear_rect(0.0, 0.0, frame.width, frame.height);
         match (surface, args) {
             ("screen", [stills]) => {
                 let stills = Vec::<ScreenCapture>::from_value(stills).ok_or_else(bad)?;
@@ -86,8 +88,6 @@ fs.write screenshots:/"
                 ) else {
                     return Err(bad());
                 };
-                // The canvas keeps what earlier draws left.
-                ctx.clear_rect(0.0, 0.0, frame.width, frame.height);
                 ink::desktop(ctx, &stills, left, top);
                 let screen = if marks.iter().any(|mark| mark.tool == "pixelate") {
                     Some(self.screen(&stills, turn, scale)?)
@@ -165,5 +165,32 @@ fs.write screenshots:/"
             }
         }
         Ok(Answer::Now(Done { ok: true }.to_value()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use exact_runner::exact_canvas::list::{self, Op};
+
+    #[test]
+    fn the_desktop_canvas_is_cleared_where_no_still_lands() {
+        let ctx = Context2d::new();
+        let frame = Frame {
+            width: 300.0,
+            height: 200.0,
+            ..Default::default()
+        };
+        let stills = Vec::<ScreenCapture>::new().to_value();
+        Koma::default()
+            .draw_2d("screen", &[stills], &ctx, &frame)
+            .unwrap();
+        let lists = ctx.take_lists();
+        let first = list::records(&lists[0]).unwrap()[0];
+        assert_eq!(first.op, Op::ClearRect);
+        assert_eq!(
+            first.operands().collect::<Vec<_>>(),
+            [0.0, 0.0, 300.0, 200.0]
+        );
     }
 }
