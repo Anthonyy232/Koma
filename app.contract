@@ -136,7 +136,7 @@ component Koma
   // Under the selection, else over it, else inside it; with no selection, at the foot of the display.
   derive barX = chosen ? clamp(x + w / 2 - barWidth() / 2, roomX + 8, max(roomX + 8, roomX + roomW - barWidth() - 8)) : roomX + (roomW - barWidth()) / 2
   derive barY = chosen == false ? roomY + roomH - barHeight() - 64 : y + h + 12 + barHeight() <= roomY + roomH - 8 ? y + h + 12 : y - 12 - barHeight() >= roomY + 8 ? y - 12 - barHeight() : y + h - 12 - barHeight()
-  derive aim = press(zone(hx, hy, x, y, w, h), chosen, tool, marks.length > 0)
+  derive aim = press(zone(hx, hy, x, y, w, h), chosen, tool, marks.length > 0, writing)
   derive cursor = aim == "resize" ? resizeCursor(edge(hx, x, x + w), edge(hy, y, y + h)) : aim == "move" ? "move" : aim == "write" ? "text" : aim == "nothing" ? "default" : "crosshair"
   // The size label sits over the selection, or inside it where the screen or the bar leaves no room.
   derive labelOver = y - roomY >= 30 and barY > y
@@ -188,7 +188,7 @@ component Koma
   action down(e: PointerEvent)
     let px = snap(e.offsetX, scale)
     let py = snap(e.offsetY, scale)
-    let does = writing ? "nothing" : press(zone(px, py, x, y, w, h), chosen, tool, marks.length > 0)
+    let does = press(zone(px, py, x, y, w, h), chosen, tool, marks.length > 0, writing)
     if writing
       write()
     if does == "select"

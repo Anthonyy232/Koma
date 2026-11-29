@@ -91,6 +91,19 @@ test "text is typed where it was placed, and Esc leaves the text but not the cap
   expect state marks.0.text == "Hi"
   expect tree has "stage"
 
+test "while typing, a press only puts the text down, and the cursor says so"
+  clock settle
+  tap "stage" drag 200 100 from 50 60
+  tap "Text"
+  tap "stage" drag 0 0 from 100 100
+  type "words" "Hi"
+  expect state cursor == "default"
+  tap "stage" drag 50 40 from 250 160
+  expect state marks.0.text == "Hi"
+  expect state writing == false
+  expect state w == 200
+  expect state h == 100
+
 test "copy takes the picture of the selection"
   clock settle
   tap "stage" drag 200 100 from 50 60
