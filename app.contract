@@ -295,6 +295,9 @@ component Koma
   action leave(how: enum<"copy", "save">)
     write()
     leaving = how
+    // A failure stands until its mutation's next send, and those wait for the picture.
+    copied = none
+    saved = none
     send pictured = picture(chosen ? "ink" : "screen", picturePath())
   action deliver
     if leaving == "copy"
