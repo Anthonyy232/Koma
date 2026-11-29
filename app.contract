@@ -119,7 +119,8 @@ component Koma
 
   derive host = hostOf(page.platform)
   // Read from the window, so any way it goes (the bar, its close key) ends the capture.
-  derive live = turn == page.restores and not page.persisted and page.visibilityState == "visible"
+  derive visible = not page.persisted and page.visibilityState == "visible"
+  derive live = turn == page.restores and visible
   derive stills = match frozen { case some(desktop) => desktop.captures, case none => [] }
   // One scale for every still: so on Windows; a Mac's displays each have their own.
   derive scale = match first(stills) { case some(still) => stillScale(still), case none => 1 }
@@ -170,7 +171,7 @@ component Koma
     focus()
   // Shown without a capture: opened by the person, at launch or again while running.
   // A delay, not `change`: `begin` leads to `turn`, which this gate reads.
-  task arrive when not live and not page.persisted and page.visibilityState == "visible"
+  task arrive when not live and visible
     after(1, begin)
 
   // Stills no longer fit changed displays; the next capture freezes them anew.
