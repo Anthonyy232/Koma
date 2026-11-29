@@ -36,7 +36,7 @@ test "the selection moves, and stays on the desktop"
   expect state y == 80
   expect state w == 200
 
-test "a tool draws a mark, which Ctrl+Z takes back and Redo returns"
+test "a tool draws a mark, which Ctrl+Z takes back and Redo, Ctrl+Shift+Z or Ctrl+Y returns"
   clock settle
   tap "stage" drag 200 100 from 50 60
   tap "Pen"
@@ -47,6 +47,14 @@ test "a tool draws a mark, which Ctrl+Z takes back and Redo returns"
   type "stage" key "Control+z"
   expect state marks == []
   tap "Redo"
+  expect state marks.0.tool == "pen"
+  type "stage" key "Control+z"
+  expect state marks == []
+  type "stage" key "Control+Shift+Z"
+  expect state marks.0.tool == "pen"
+  type "stage" key "Control+z"
+  expect state marks == []
+  type "stage" key "Control+y"
   expect state marks.0.tool == "pen"
 
 test "a tool's key picks it"
