@@ -112,7 +112,7 @@ component Koma
   state leaving: enum<"nowhere", "copy", "save"> = "nowhere"
 
   derive host = hostOf(page.platform)
-  // Read from the window, so any way it goes (the bar, Alt+F4) ends the capture.
+  // Read from the window, so any way it goes (the bar, its close key) ends the capture.
   derive live = turn == page.restores and not page.persisted and page.visibilityState == "visible"
   derive stills = match frozen { case some(desktop) => desktop.captures, case none => [] }
   // One scale for every still: so on Windows; a Mac's displays each have their own.
@@ -121,7 +121,6 @@ component Koma
   derive nowLayout = displays.screens.map(d => layout(d.left, d.top, d.width, d.height, d.devicePixelRatio))
   derive outdated = nowLayout.length != frozenLayout.length or frozenLayout.map(l => nowLayout.includes(l)).includes(false)
   derive written = words == "" ? [] : [Mark(tool="text", color=color, size=textSize(size), x0=tx, y0=ty, x1=tx, y1=ty, path=[], text=words)]
-  // Windows holds PrtSc for its Snipping Tool until its setting is off.
   derive reserved = hotkey.reason == some("reserved")
   derive shown = chosen or drag == "select"
   derive marked = marks.length > 0
@@ -346,14 +345,14 @@ component Koma
             font-size=textSize(size) font-weight=600 line-height=1.3
 
         Toolbar(left=barX, top=barY, away=busy, tool=tool, color=color, size=size, writing=writing,
-          undoable=marked, redoable=(undone.length > 0),
+          undoable=marked, redoable=(undone.length > 0), redoKeys=host.redoKeys,
           pickTool=pickTool, pickColor=pickColor, pickSize=pickSize, undo=undo, redo=redo, cancel=cancel, leave=leave)
 
         column position="absolute" left=roomX width=roomW top=(roomY + 16) gap=8 align-items="center" pointer-events="none"
           if leaving != "nowhere" and (failed(pictured) or failed(copied) or failed(saved))
             text (leaving == "save" ? "Couldn’t save the picture." : "Couldn’t copy the picture.") class=Label role="status"
           if current(hotkey) and not hotkey.registered
-            text (reserved ? "Windows is keeping PrtSc for itself. In Settings, under Accessibility, Keyboard, turn off “Use the Print screen key to open screen capture”." : `Another app is using ${host.captureCap}.`) class=Label role="status"
+            text (reserved ? host.captureKept : `Another app is using ${host.captureCap}.`) testId="hotkey" class=Label role="status"
 
       // The status icon and its menu, which Exact ends with Exit.
       button id="status" -exact-menu="status" popovertarget="app"

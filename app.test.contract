@@ -228,10 +228,16 @@ test "save writes the picture"
 test "PrtSc kept by Windows is told apart from PrtSc held by another app"
   prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "reserved"}
   expect state reserved == true
+  clock +1
+  clock data
+  expect text "hotkey" == "Windows is keeping PrtSc for itself. In Settings, under Accessibility, Keyboard, turn off “Use the Print screen key to open screen capture”."
   prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "in-use"}
   reload
   expect state hotkey.registered == false
   expect state reserved == false
+  clock +1
+  clock data
+  expect text "hotkey" == "Another app is using PrtSc."
 
 test "a change of displays outdates the frozen desktop"
   clock +1
