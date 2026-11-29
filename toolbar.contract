@@ -25,8 +25,9 @@ fn kinds(): Kind[] = [
   Kind(name="pixelate", label="Pixelate", key="X", icon="M4 4h16v16H4zM4 12h16M12 4v16"),
 ]
 
+fn red(): Swatch = Swatch(label="Red", color="#ff3b30")
 fn swatches(): Swatch[] = [
-  Swatch(label="Red", color="#ff3b30"),
+  red(),
   Swatch(label="Yellow", color="#ffcc00"),
   Swatch(label="Green", color="#34c759"),
   Swatch(label="Blue", color="#0a84ff"),
@@ -34,9 +35,10 @@ fn swatches(): Swatch[] = [
   Swatch(label="White", color="#ffffff"),
 ]
 
+fn medium(): Weight = Weight(label="Medium", size=4)
 fn weights(): Weight[] = [
   Weight(label="Thin", size=2),
-  Weight(label="Medium", size=4),
+  medium(),
   Weight(label="Thick", size=8),
 ]
 

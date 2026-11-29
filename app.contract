@@ -6,7 +6,7 @@ use captureScreens, ScreenCaptures, ScreenCapture from "@exact/screen-capture"
 // Links the package; the data source writes the clipboard with it.
 use ClipboardItem from "@exact/clipboard"
 use mag, clamp, snap, edge, zone, press, resizeCursor, handleX, handleY from "./selection.contract"
-use Toolbar, Kind, mover, barWidth, barHeight from "./toolbar.contract"
+use Toolbar, Kind, mover, red, medium, barWidth, barHeight from "./toolbar.contract"
 
 shape Viewport
   width: number
@@ -104,8 +104,8 @@ component Koma
   state hy = 0
 
   state tool: Kind = mover()
-  state color = "#ff3b30"
-  state size = 4
+  state color = red().color
+  state size = medium().size
   state marks: Mark[] = []
   state undone: Mark[] = []
   state draft: Mark[] = []
