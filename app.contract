@@ -250,12 +250,13 @@ component Koma
 
   action up(e: PointerEvent)
     // Too small to be meant: no selection, or the one before the resize.
-    if drag == "resize" and (w < 4 or h < 4)
+    let small = w < 4 or h < 4
+    if drag == "resize" and small
       x = ox
       y = oy
       w = ow
       h = oh
-    else if drag == "select" and (w < 4 or h < 4)
+    else if drag == "select" and small
       w = 0
       h = 0
     else if drag == "select"

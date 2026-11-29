@@ -2,7 +2,7 @@ use Kind from "./toolbar.contract"
 
 // How near an edge of the selection a press must be to resize it.
 fn reach(): number = 6
-fn mag(v: number): number = max(v, 0 - v)
+fn mag(v: number): number = max(v, -v)
 fn clamp(v: number, lo: number, hi: number): number = min(max(v, lo), hi)
 fn snap(v: number, scale: number): number = round(v * scale) / scale
 // Which edge of [lo, hi] `p` is at: -1 the low one, 1 the high one, 0 neither.
