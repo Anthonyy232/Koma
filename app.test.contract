@@ -1,9 +1,11 @@
 // Run by `bun exact.mjs test windows`, headless on a fixture display. The driver has no window to put away, so
 // a capture ending, the overlay and the real clipboard are checked with `tools/peek`.
+// Each capture opens on `arrive`'s timer: `clock +1` fires it, `clock data` lands the freeze.
 size 1440x900
 
 test "a drag selects an area"
-  clock settle
+  clock +1
+  clock data
   tap "stage" drag 200 100 from 50 60
   expect state chosen == true
   expect state x == 50
@@ -12,13 +14,15 @@ test "a drag selects an area"
   expect state h == 100
 
 test "a drag too small to be meant selects nothing"
-  clock settle
+  clock +1
+  clock data
   tap "stage" drag 2 2 from 50 60
   expect state chosen == false
   expect state w == 0
 
-test "a corner resizes the selection, and too small a resize leaves it as it was"
-  clock settle
+test "a corner resizes both sides, an edge one, past the opposite edge it flips, and too small a resize is undone"
+  clock +1
+  clock data
   tap "stage" drag 200 100 from 50 60
   tap "stage" drag 50 40 from 250 160
   expect state w == 250
@@ -27,23 +31,63 @@ test "a corner resizes the selection, and too small a resize leaves it as it was
   expect state x == 50
   expect state w == 250
   expect state h == 140
+  tap "stage" drag 0 30 from 175 200
+  expect state y == 60
+  expect state w == 250
+  expect state h == 170
+  tap "stage" drag -300 0 from 300 145
+  expect state x == 0
+  expect state w == 50
+  expect state h == 170
 
 test "the selection moves, and stays on the desktop"
-  clock settle
+  clock +1
+  clock data
   tap "stage" drag 200 100 from 50 60
   tap "stage" drag -150 20 from 150 110
   expect state x == 0
   expect state y == 80
   expect state w == 200
 
-test "a tool draws a mark, which Ctrl+Z takes back and Redo, Ctrl+Shift+Z or Ctrl+Y returns"
-  clock settle
+test "the bar sits centred under the selection, over it near the display's foot, else inside it, and stays on the display, and the size label goes inside when the display's top or the bar leaves no room"
+  clock +1
+  clock data
   tap "stage" drag 200 100 from 50 60
-  tap "Pen"
+  expect state barX == 8
+  expect state barY == 172
+  expect state labelOver == true
+  tap "stage" drag 200 100 from 1200 780
+  expect state x == 1200
+  expect state barX == 582
+  expect state barY == 724
+  expect state labelOver == false
+  tap "stage" drag 200 860 from 600 20
+  expect state barX == 275
+  expect state barY == 824
+  expect state labelOver == false
+
+test "a tool's key picks it, a pen's path follows the pointer and a line keeps its first point"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  type "stage" key "p"
+  expect state tool.name == "pen"
   tap "stage" drag 50 20 from 100 100
   expect state marks.0.tool == "pen"
   expect state marks.0.path.0.x == 100
+  expect state marks.0.path.1 != state marks.0.path.0
   expect state marks.0.x1 == 150
+  type "stage" key "l"
+  expect state tool.name == "line"
+  tap "stage" drag 50 20 from 100 120
+  expect state marks.1.path == [Point(x=100, y=120)]
+
+test "Ctrl+Z takes a mark back, and Redo, Ctrl+Shift+Z or Ctrl+Y returns it"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Pen"
+  tap "stage" drag 50 20 from 100 100
   type "stage" key "Control+z"
   expect state marks == []
   tap "Redo"
@@ -57,14 +101,32 @@ test "a tool draws a mark, which Ctrl+Z takes back and Redo, Ctrl+Shift+Z or Ctr
   type "stage" key "Control+y"
   expect state marks.0.tool == "pen"
 
-test "a tool's key picks it"
-  clock settle
+test "a new mark or a typed text ends Redo, and putting down an empty text does not"
+  clock +1
+  clock data
   tap "stage" drag 200 100 from 50 60
-  type "stage" key "p"
-  expect state tool.name == "pen"
+  tap "Line"
+  tap "stage" drag 50 20 from 100 100
+  type "stage" key "Control+z"
+  expect state undone.0.tool == "line"
+  tap "Text"
+  tap "stage" drag 0 0 from 100 100
+  tap "stage" drag 0 0 from 150 150
+  expect state writing == false
+  expect state undone.0.tool == "line"
+  tap "stage" drag 0 0 from 100 100
+  type "words" "Hi"
+  type "words" key "Enter"
+  expect state undone == []
+  type "stage" key "Control+z"
+  expect state undone.0.tool == "text"
+  tap "Line"
+  tap "stage" drag 50 20 from 100 100
+  expect state undone == []
 
 test "with marks to keep, a press outside the selection does not start a new one"
-  clock settle
+  clock +1
+  clock data
   tap "stage" drag 200 100 from 50 60
   tap "Line"
   tap "stage" drag 50 20 from 100 100
@@ -73,8 +135,9 @@ test "with marks to keep, a press outside the selection does not start a new one
   expect state w == 200
   expect state marks.0.tool == "line"
 
-test "text is typed where it was placed, and Esc leaves the text but not the capture"
-  clock settle
+test "text is typed where it was placed, at the text size, and Esc leaves the text but not the capture"
+  clock +1
+  clock data
   tap "stage" drag 200 100 from 50 60
   tap "Text"
   tap "stage" drag 0 0 from 100 100
@@ -83,6 +146,7 @@ test "text is typed where it was placed, and Esc leaves the text but not the cap
   type "words" key "Enter"
   expect state marks.0.text == "Hi"
   expect state marks.0.x0 == 100
+  expect state marks.0.size == 24
   tap "stage" drag 0 0 from 120 130
   type "words" "gone"
   type "words" key "Escape"
@@ -91,8 +155,23 @@ test "text is typed where it was placed, and Esc leaves the text but not the cap
   expect state marks.0.text == "Hi"
   expect tree has "stage"
 
+test "while typing, Ctrl+Z and Ctrl+S are the text's"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Line"
+  tap "stage" drag 50 20 from 100 100
+  tap "Text"
+  tap "stage" drag 0 0 from 100 130
+  type "words" key "Control+z"
+  type "words" key "Control+s"
+  expect state writing == true
+  expect state marks.0.tool == "line"
+  expect state leaving == "nowhere"
+
 test "while typing, a press only puts the text down, and the cursor says so"
-  clock settle
+  clock +1
+  clock data
   tap "stage" drag 200 100 from 50 60
   tap "Text"
   tap "stage" drag 0 0 from 100 100
@@ -104,19 +183,60 @@ test "while typing, a press only puts the text down, and the cursor says so"
   expect state w == 200
   expect state h == 100
 
+test "a tool change or Copy puts the typed text down first"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Text"
+  tap "stage" drag 0 0 from 100 100
+  type "words" "Hi"
+  tap "Pen"
+  expect state marks.0.text == "Hi"
+  expect state writing == false
+  tap "Text"
+  tap "stage" drag 0 0 from 100 130
+  type "words" "Yo"
+  tap "Copy"
+  expect state marks.1.text == "Yo"
+
 test "copy takes the picture of the selection"
-  clock settle
+  clock +1
+  clock data
   tap "stage" drag 200 100 from 50 60
   tap "Copy"
   clock data
   clock settle
-  expect state leaving == "copy"
+  expect state copied == true
+
+test "with no selection, Enter copies the whole desktop"
+  clock +1
+  clock data
+  type "stage" key "Enter"
+  clock data
+  clock settle
   expect state copied == true
 
 test "save writes the picture"
-  clock settle
+  clock +1
+  clock data
   tap "stage" drag 200 100 from 50 60
   tap "Save"
   clock data
   clock settle
   expect state saved == true
+
+test "PrtSc kept by Windows is told apart from PrtSc held by another app"
+  prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "reserved"}
+  expect state reserved == true
+  prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "in-use"}
+  reload
+  expect state hotkey.registered == false
+  expect state reserved == false
+
+test "a change of displays outdates the frozen desktop"
+  clock +1
+  clock data
+  expect state outdated == false
+  prefer extension window-management.getScreenDetails={"screens": [{"left": 0, "top": 0, "width": 1440, "height": 900, "availLeft": 0, "availTop": 0, "availWidth": 1440, "availHeight": 900, "devicePixelRatio": 1.5, "isPrimary": true, "isInternal": true, "label": "Agent display"}], "currentScreen": {"left": 0, "top": 0, "width": 1440, "height": 900, "availLeft": 0, "availTop": 0, "availWidth": 1440, "availHeight": 900, "devicePixelRatio": 1.5, "isPrimary": true, "isInternal": true, "label": "Agent display"}}
+  clock data
+  expect state outdated == true
