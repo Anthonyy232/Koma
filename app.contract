@@ -301,7 +301,7 @@ component Koma
     if leaving == "copy"
       send copied = copy(picturePath())
     else
-      send saved = save(picturePath(), named(time.epochAtZero + performanceNow(), time.utcOffset))
+      send saved = save(picturePath(), `screenshots:/${named(time.epochAtZero + performanceNow(), time.utcOffset)}`)
   action cancel
     if writing
       writing = false

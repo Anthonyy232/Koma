@@ -125,9 +125,8 @@ fs.write screenshots:/"
                 };
                 Ok(Answer::Later(clipboard::write(&write)?))
             }
-            ("save", [path, name]) => {
-                let destination = format!("screenshots:/{}", text(name)?);
-                let copy = json!({"path": text(path)?, "destination": destination});
+            ("save", [path, destination]) => {
+                let copy = json!({"path": text(path)?, "destination": text(destination)?});
                 Ok(Answer::Later(storage::request("fs.copyFile", copy)))
             }
             ("forget", [folder]) => {
