@@ -199,7 +199,7 @@ test "a tool change or Copy puts the typed text down first"
   tap "Copy"
   expect state marks.1.text == "Yo"
 
-test "copy takes the picture of the selection"
+test "Copy delivers a picture"
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -216,7 +216,7 @@ test "with no selection, Enter copies the whole desktop"
   clock settle
   expect state copied == true
 
-test "save writes the picture"
+test "Save writes a picture"
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
