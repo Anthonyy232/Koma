@@ -46,6 +46,7 @@ fn cell(): number = 32
 fn gap(): number = 2
 fn pad(): number = 6
 fn copyWidth(): number = 64
+fn copyKeys(): string = "Enter Control+C"
 fn dividerWidth(): number = 13
 // Computed, not measured, to centre the bar under the selection.
 fn barWidth(): number = (kinds().length + swatches().length + weights().length + 4) * (cell() + gap()) + 4 * (dividerWidth() + gap()) + copyWidth() + pad() * 2
@@ -128,7 +129,7 @@ component Toolbar
       Divider()
       Command(label="Cancel", keys="Escape", icon="M6 6L18 18M18 6L6 18", off=false, quiet=false, run=cancel)
       Command(label="Save", keys="Control+S", icon="M12 4v11M7 11l5 5 5-5M5 20h14", off=false, quiet=writing, run=leave("save"))
-      button appearance="none" class=Cell press=leave("copy") title=`Copy (${keycap("Enter Control+C")})` aria-keyshortcuts=(writing ? "" : "Enter Control+C")
+      button appearance="none" class=Cell press=leave("copy") title=`Copy (${keycap(copyKeys())})` aria-keyshortcuts=(writing ? "" : copyKeys())
         width=copyWidth() height=cell() background-color="hud.action" color="hud.ink" font-size=13 font-weight=600
         :hover
           background-color="hud.action-hover"
