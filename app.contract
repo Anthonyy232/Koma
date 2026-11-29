@@ -367,4 +367,4 @@ component Koma
       column id="app" popover="auto" role="menu" position="absolute" aria-label="Koma"
         button role="menuitemcheckbox" aria-checked=(login.state == "enabled") press=startAtLogin(login.state != "enabled")
           popovertarget="app" popovertargetaction="hide"
-          text "Start at login"
+          text host.atLogin
