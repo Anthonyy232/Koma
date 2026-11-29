@@ -49,7 +49,13 @@ fn text(value: &Value) -> Result<&str, DataError> {
 
 impl DataSource for Koma {
     fn grants(&self) -> &str {
-        crate::GRANTS
+        "device.global-shortcuts
+device.login-item
+device.screen-recording capture.purpose
+device.window-management
+fs.read app:/tmp
+fs.write app:/tmp
+fs.write screenshots:/"
     }
 
     fn canvas_surfaces(&self) -> Vec<(String, usize)> {

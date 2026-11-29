@@ -1,6 +1,6 @@
-//! Koma on any host: its data source and what it draws. No platform code.
+//! Koma's data source and what it draws. No platform code.
 
-pub mod ink;
+mod ink;
 mod source;
 
 pub use source::Koma;
@@ -14,12 +14,3 @@ pub mod shapes {
 pub mod modules {
     include!(concat!(env!("OUT_DIR"), "/modules.rs"));
 }
-
-/// One grant per line.
-pub const GRANTS: &str = "device.global-shortcuts
-device.login-item
-device.screen-recording capture.purpose
-device.window-management
-fs.read app:/tmp
-fs.write app:/tmp
-fs.write screenshots:/";
