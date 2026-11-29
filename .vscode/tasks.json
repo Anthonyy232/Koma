@@ -22,15 +22,9 @@
       }
     },
     {
-      "label": "app: web dev loop",
+      "label": "app: test on Windows",
       "type": "shell",
-      "command": "bun exact.mjs web",
-      "problemMatcher": "$exact-contract"
-    },
-    {
-      "label": "app: test on web",
-      "type": "shell",
-      "command": "bun exact.mjs test web",
+      "command": "bun exact.mjs test windows",
       "problemMatcher": [
         "$exact-contract",
         "$rustc"
@@ -41,18 +35,9 @@
       }
     },
     {
-      "label": "app: run on macOS",
+      "label": "app: run on Windows",
       "type": "shell",
-      "command": "bun exact.mjs mac --run",
-      "problemMatcher": [
-        "$exact-contract",
-        "$rustc"
-      ]
-    },
-    {
-      "label": "app: run on an iOS simulator",
-      "type": "shell",
-      "command": "bun exact.mjs ios --run",
+      "command": "bun exact.mjs windows --run",
       "problemMatcher": [
         "$exact-contract",
         "$rustc"

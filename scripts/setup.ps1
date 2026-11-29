@@ -1,5 +1,5 @@
 # Fetch the Exact checkout Koma builds against, at the pinned commit, with Koma's patch applied,
-# and the Exact packages Koma uses. Needs git, rustup and Bun 1.4.2 (the version Exact pins).
+# and the Exact packages Koma uses. Needs git, rustup and Bun at the version Exact pins.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $exact = Join-Path $root 'vendor\exact'
