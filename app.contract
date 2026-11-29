@@ -46,6 +46,12 @@ fn stillScale(still: ScreenCapture): number = match still.screen.clientRect { ca
 // To tell whether the displays changed since the freeze.
 fn layout(left: number, top: number, width: number, height: number, ratio: number): string = `${left},${top} ${width}x${height} @${ratio}`
 fn textSize(size: number): number = size * 4 + 8
+// The least the bar keeps from the display's edges, and its gap to the selection.
+fn barMargin(): number = 8
+fn barGap(): number = 12
+// How far the size label rises over the selection, or sits inside it.
+fn labelRise(): number = 26
+fn labelInset(): number = 8
 // Stills and the picture, until `forget`.
 fn folder(): string = "app:/tmp/freeze"
 fn picturePath(): string = `${folder()}/picture.png`
@@ -132,12 +138,12 @@ component Koma
   derive roomW = match room { case some(r) => r.width, case none => viewport.width }
   derive roomH = match room { case some(r) => r.height, case none => viewport.height }
   // Under the selection, else over it, else inside it; with no selection, at the foot of the display.
-  derive barX = chosen ? clamp(x + w / 2 - barWidth() / 2, roomX + 8, max(roomX + 8, roomX + roomW - barWidth() - 8)) : roomX + (roomW - barWidth()) / 2
-  derive barY = not chosen ? roomY + roomH - barHeight() - 64 : y + h + 12 + barHeight() <= roomY + roomH - 8 ? y + h + 12 : y - 12 - barHeight() >= roomY + 8 ? y - 12 - barHeight() : y + h - 12 - barHeight()
+  derive barX = chosen ? clamp(x + w / 2 - barWidth() / 2, roomX + barMargin(), max(roomX + barMargin(), roomX + roomW - barWidth() - barMargin())) : roomX + (roomW - barWidth()) / 2
+  derive barY = not chosen ? roomY + roomH - barHeight() - 64 : y + h + barGap() + barHeight() <= roomY + roomH - barMargin() ? y + h + barGap() : y - barGap() - barHeight() >= roomY + barMargin() ? y - barGap() - barHeight() : y + h - barGap() - barHeight()
   derive aim = press(zone(hx, hy, x, y, w, h), chosen, tool, marked, writing)
   derive cursor = aim == "resize" ? resizeCursor(edge(hx, x, x + w), edge(hy, y, y + h)) : aim == "move" ? "move" : aim == "write" ? "text" : aim == "nothing" ? "default" : "crosshair"
   // The size label sits over the selection, or inside it where the screen or the bar leaves no room.
-  derive labelOver = y - roomY >= 30 and barY > y
+  derive labelOver = y - labelRise() >= roomY + 4 and barY > y
 
   // Freeze before showing, so the picture has what was open.
   action heard(id: string)
@@ -326,7 +332,7 @@ component Koma
           box position="absolute" left=(x - 1) top=(y - 1) width=(w + 2) height=(h + 2) box-sizing="border-box"
             border="1px solid hud.ink" box-shadow="0 0 0 1px shade"
           text `${round(w * scale)} × ${round(h * scale)}` class=Label
-            position="absolute" left=(labelOver ? x : x + 8) top=(labelOver ? y - 26 : y + 8)
+            position="absolute" left=(labelOver ? x : x + labelInset()) top=(labelOver ? y - labelRise() : y + labelInset())
 
         if chosen
           for i in range(8) key=i
