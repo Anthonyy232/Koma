@@ -51,8 +51,8 @@ fn dividerWidth(): number = 13
 // Computed, not measured, to centre the bar under the selection.
 fn barWidth(): number = (kinds().length + swatches().length + weights().length + 4) * (cell() + gap()) + 4 * (dividerWidth() + gap()) + copyWidth() + pad() * 2
 fn barHeight(): number = cell() + pad() * 2
-// A button's first chord, in the reader's notation.
-fn keycap(keys: string): string = match first(keys.split(" ")) { case some(chord) => formatShortcut(chord), case none => "" }
+// A button's tooltip: its label and first chord, in the reader's notation.
+fn hint(label: string, keys: string): string = `${label} (${match first(keys.split(" ")) { case some(chord) => formatShortcut(chord), case none => "" }})`
 
 style Bar
   display="flex"
@@ -111,7 +111,7 @@ component Toolbar
       transition="opacity duration.quick ease"
       for kind in kinds() key=kind.name
         button appearance="none" class=Cell width=cell() height=cell() press=pickTool(kind)
-          title=`${kind.label} (${kind.key})` aria-label=kind.label aria-pressed=(tool.name == kind.name)
+          title=hint(kind.label, kind.key) aria-label=kind.label aria-pressed=(tool.name == kind.name)
           aria-keyshortcuts=(writing ? "" : kind.key)
           Icon(d=kind.icon)
       Divider()
@@ -130,7 +130,7 @@ component Toolbar
       Divider()
       Command(label="Cancel", keys="Escape", icon="M6 6L18 18M18 6L6 18", off=false, quiet=false, run=cancel)
       Command(label="Save", keys="Mod+S", icon="M12 4v11M7 11l5 5 5-5M5 20h14", off=false, quiet=writing, run=leave("save"))
-      button appearance="none" class=Cell press=leave("copy") title=`Copy (${keycap(copyKeys())})` aria-keyshortcuts=(writing ? "" : copyKeys())
+      button appearance="none" class=Cell press=leave("copy") title=hint("Copy", copyKeys()) aria-keyshortcuts=(writing ? "" : copyKeys())
         width=copyWidth() height=cell() background-color="hud.action" color="hud.ink" font-size=13 font-weight=600
         :hover
           background-color="hud.action-hover"
@@ -152,7 +152,7 @@ component Command
     run: action
   view
     button appearance="none" class=Cell width=cell() height=cell() press=run disabled=off
-      title=`${label} (${keycap(keys)})` aria-label=label aria-keyshortcuts=(quiet ? "" : keys)
+      title=hint(label, keys) aria-label=label aria-keyshortcuts=(quiet ? "" : keys)
       Icon(d=icon)
 
 component Divider
