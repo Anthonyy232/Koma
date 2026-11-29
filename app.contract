@@ -40,9 +40,6 @@ shape Mark
   path: Point[]
   text: string
 
-shape Done
-  ok: bool
-
 fn stillScale(still: ScreenCapture): number = match still.screen.clientRect { case some(rect) => still.width / rect.width, case none => still.screen.devicePixelRatio }
 // To tell whether the displays changed since the freeze.
 fn layout(left: number, top: number, width: number, height: number, ratio: number): string = `${left},${top} ${width}x${height} @${ratio}`
@@ -75,10 +72,10 @@ component Koma
   mutation frozen as shape ScreenCaptures then open
   mutation registered as shape LoginItemStatus refreshes login
   mutation pointer as shape PointerPosition
-  mutation pictured as shape Done then deliver
-  mutation copied as shape Done then finish
-  mutation saved as shape Done then finish
-  mutation forgotten as shape Done
+  mutation pictured as shape bool then deliver
+  mutation copied as shape bool then finish
+  mutation saved as shape bool then finish
+  mutation forgotten as shape bool
 
   // Which showing of the window the frozen desktop is for, as `page.restores` counts them.
   state turn = -1

@@ -3,7 +3,7 @@
 use crate::{
     ink::{self, Screen},
     modules::clipboard,
-    shapes::{ContractValue, Done, Mark, ScreenCapture},
+    shapes::{ContractValue, Mark, ScreenCapture},
 };
 use exact_data::storage;
 use exact_runner::{
@@ -158,7 +158,7 @@ fs.write screenshots:/"
                 storage::response(outcome).map_err(DataError::Unavailable)?;
             }
         }
-        Ok(Answer::Now(Done { ok: true }.to_value()))
+        Ok(Answer::Now(Value::Bool(true)))
     }
 }
 

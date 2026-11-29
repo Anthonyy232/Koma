@@ -111,7 +111,7 @@ test "copy takes the picture of the selection"
   clock data
   clock settle
   expect state leaving == "copy"
-  expect state copied.ok == true
+  expect state copied == true
 
 test "save writes the picture"
   clock settle
@@ -119,4 +119,4 @@ test "save writes the picture"
   tap "Save"
   clock data
   clock settle
-  expect state saved.ok == true
+  expect state saved == true
