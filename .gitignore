@@ -1,7 +1,12 @@
-/target/
+target/
 /vendor/
 /node_modules/
 /.exact/
+/dist-windows/
+/app.contract.d.ts
 /local/
 # Copied from assets/ when the site is deployed.
 /site/logo.svg
+/.env.local
+/rust-toolchain.toml
+/.cargo/config.toml

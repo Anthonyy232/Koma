@@ -1,8 +1,28 @@
+diff --git a/contract/cli/src/manifest.rs b/contract/cli/src/manifest.rs
+index 545d71133..5e1663b69 100644
+--- a/contract/cli/src/manifest.rs
++++ b/contract/cli/src/manifest.rs
+@@ -297,7 +297,14 @@ impl Manifest {
+             fields.push_str(&format!("keep_running: {keep}, "));
+             named += 1;
+         }
+-        let rest = if named < 5 {
++        if let Some(value) = window.get("overlay") {
++            let overlay = value
++                .as_bool()
++                .ok_or("host.windows.window.overlay is true or false")?;
++            fields.push_str(&format!("overlay: {overlay}, "));
++            named += 1;
++        }
++        let rest = if named < 6 {
+             "..exact_windows::Window::default() "
+         } else {
+             ""
 diff --git a/host/ink/src/device/d3d11/composition.rs b/host/ink/src/device/d3d11/composition.rs
-index c30f5c30..b9f0bf62 100644
+index 4d676a26a..01fb5ca56 100644
 --- a/host/ink/src/device/d3d11/composition.rs
 +++ b/host/ink/src/device/d3d11/composition.rs
-@@ -836,6 +836,12 @@ fn opaque_background(color: [u8; 4]) -> [u8; 4] {
+@@ -876,6 +876,12 @@ fn opaque_background(color: [u8; 4]) -> [u8; 4] {
  }
  
  fn set_backdrop(hwnd: HWND) -> bool {
@@ -16,7 +36,7 @@ index c30f5c30..b9f0bf62 100644
          let backdrop = DWMSBT_MAINWINDOW;
          optional_backdrop(
 diff --git a/host/windows/src/appearance.rs b/host/windows/src/appearance.rs
-index 985fb842..f85cffe8 100644
+index 985fb8424..f85cffe8e 100644
 --- a/host/windows/src/appearance.rs
 +++ b/host/windows/src/appearance.rs
 @@ -22,9 +22,10 @@ use windows_sys::Win32::{
@@ -46,7 +66,7 @@ index 985fb842..f85cffe8 100644
          DefSubclassProc(window, message, wparam, lparam)
      }
 diff --git a/host/windows/src/lib.rs b/host/windows/src/lib.rs
-index 0c7a0b91..148a9d34 100644
+index 0c7a0b919..148a9d34f 100644
 --- a/host/windows/src/lib.rs
 +++ b/host/windows/src/lib.rs
 @@ -91,6 +91,11 @@ pub struct Window {
@@ -70,7 +90,7 @@ index 0c7a0b91..148a9d34 100644
      }
  }
 diff --git a/host/windows/src/placement.rs b/host/windows/src/placement.rs
-index 0b59797a..9c62e7a4 100644
+index 0b59797a0..9c62e7a45 100644
 --- a/host/windows/src/placement.rs
 +++ b/host/windows/src/placement.rs
 @@ -48,6 +48,9 @@ pub(crate) enum State {
@@ -199,10 +219,10 @@ index 0b59797a..9c62e7a4 100644
          }
          let Some((bounds, _)) = monitor(hwnd) else {
 diff --git a/host/windows/src/window.rs b/host/windows/src/window.rs
-index d0697c07..f71a2c27 100644
+index e6cf5a9ce..0cf8c0122 100644
 --- a/host/windows/src/window.rs
 +++ b/host/windows/src/window.rs
-@@ -40,6 +40,7 @@ struct App<D: DataSource> {
+@@ -41,6 +41,7 @@ struct App<D: DataSource> {
      name: String,
      title: WindowTitle,
      min_size: (f32, f32),
@@ -210,7 +230,7 @@ index d0697c07..f71a2c27 100644
      config: Config,
      painter: PainterBoot,
      window: Option<Rc<Window>>,
-@@ -330,6 +331,7 @@ pub(super) fn run<D: DataSource + Default + 'static, const DEVELOPMENT: bool>(
+@@ -333,6 +334,7 @@ pub(super) fn run<D: DataSource + Default + 'static, const DEVELOPMENT: bool>(
          name: name.to_owned(),
          title: WindowTitle::default(),
          min_size: (opening.min_width, opening.min_height),
@@ -218,7 +238,7 @@ index d0697c07..f71a2c27 100644
          config,
          painter,
          window: None,
-@@ -488,7 +490,7 @@ impl<D: DataSource + Default + 'static> App<D> {
+@@ -492,7 +494,7 @@ impl<D: DataSource + Default + 'static> App<D> {
              if let Some(window) = &self.window {
                  // Winit has applied its DPI size by the next redraw. It preserves
                  // logical size even when that puts content below the desktop.
@@ -227,7 +247,7 @@ index d0697c07..f71a2c27 100644
                      self.resized();
                  }
              }
-@@ -940,8 +942,19 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
+@@ -944,8 +946,19 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
              return;
          }
          boot_phase("resumed");
@@ -248,7 +268,7 @@ index d0697c07..f71a2c27 100644
                  .with_no_redirection_bitmap(self.direct)
                  .with_visible(false)
                  .with_drag_and_drop(false)
-@@ -952,9 +965,7 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
+@@ -956,9 +969,7 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
                      (self.frame_limit.is_some()
                          && std::env::var_os("EXACT_AGENT_WINDOW_FULLSCREEN").is_some())
                      .then_some(Fullscreen::Borderless(None)),
@@ -259,7 +279,7 @@ index d0697c07..f71a2c27 100644
          ) {
              Ok(value) => Rc::new(value),
              Err(e) => {
-@@ -963,7 +974,11 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
+@@ -967,7 +978,11 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
              }
          };
          boot_phase("window-created");
@@ -272,7 +292,7 @@ index d0697c07..f71a2c27 100644
          self.accessibility = Some(crate::accessibility::Access::new(
              events,
              &window,
-@@ -1199,7 +1214,15 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
+@@ -1209,7 +1224,15 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
          ) {
              self.observe_monitor();
          }
@@ -290,10 +310,10 @@ index d0697c07..f71a2c27 100644
              // its new scale with the old extent can clamp a list's scroll
              // position against a viewport that will never be shown.
 diff --git a/host/windows/src/window/lifecycle.rs b/host/windows/src/window/lifecycle.rs
-index 120f5512..0bb8d67c 100644
+index 911e7a753..79668bfc4 100644
 --- a/host/windows/src/window/lifecycle.rs
 +++ b/host/windows/src/window/lifecycle.rs
-@@ -253,6 +253,10 @@ impl<D: DataSource + Default + 'static> App<D> {
+@@ -311,6 +311,10 @@ impl<D: DataSource + Default + 'static> App<D> {
              if self.pending_show.is_none() {
                  window.set_visible(true);
              }
@@ -305,7 +325,7 @@ index 120f5512..0bb8d67c 100644
              // hidden launch's window shows for the first time, no restore.
              self.tell_page(|page| {
 diff --git a/host/windows/src/window/tests.rs b/host/windows/src/window/tests.rs
-index e0c15591..af1cdea3 100644
+index 0265f6740..9a438ca49 100644
 --- a/host/windows/src/window/tests.rs
 +++ b/host/windows/src/window/tests.rs
 @@ -135,6 +135,7 @@ fn direct_window_blinks_without_a_softbuffer_surface() {
@@ -316,7 +336,7 @@ index e0c15591..af1cdea3 100644
          config: Config::from_env(&plan, ""),
          window: Some(window),
          surface: None,
-@@ -600,6 +601,7 @@ fn test_app<D: DataSource>(
+@@ -601,6 +602,7 @@ fn test_app<D: DataSource>(
          name: "Frame scheduling regression".into(),
          title: WindowTitle::default(),
          min_size: (1., 1.),
@@ -324,3 +344,17 @@ index e0c15591..af1cdea3 100644
          config: Config::from_env(plan, ""),
          window: None,
          surface: None,
+diff --git a/scripts/app.schema.json b/scripts/app.schema.json
+index abf3c1d13..2e62d03e1 100644
+--- a/scripts/app.schema.json
++++ b/scripts/app.schema.json
+@@ -1065,7 +1065,8 @@
+                 "height": { "type": "number", "minimum": 1, "maximum": 16384 },
+                 "minWidth": { "type": "number", "minimum": 1, "maximum": 16384 },
+                 "minHeight": { "type": "number", "minimum": 1, "maximum": 16384 },
+-                "keepRunning": { "type": "boolean", "description": "Closing the window (its close button, Alt+F4, the taskbar's Close window) hides it, and the app keeps running, its session and timers alive; launching the app again (Start, its taskbar pin, a shortcut) or a bare `focus()` shows it as it was. The app's own `close()` still ends it, as does signing out. For an app with work the person expects to go on without the window, as a chat client's or a sync's. Until the notification-area icon is built (LLP 1133.025 §14), give the person a way back and a way out of their own: a global shortcut whose action calls `focus()`, and a button whose action calls `close()`. Absent or false: the app ends with its window." }
++                "keepRunning": { "type": "boolean", "description": "Closing the window (its close button, Alt+F4, the taskbar's Close window) hides it, and the app keeps running, its session and timers alive; launching the app again (Start, its taskbar pin, a shortcut) or a bare `focus()` shows it as it was. The app's own `close()` still ends it, as does signing out. For an app with work the person expects to go on without the window, as a chat client's or a sync's. Until the notification-area icon is built (LLP 1133.025 §14), give the person a way back and a way out of their own: a global shortcut whose action calls `focus()`, and a button whose action calls `close()`. Absent or false: the app ends with its window." },
++                "overlay": { "type": "boolean", "description": "An overlay instead of a titled window: borderless, above every other window, absent from the taskbar, see-through where the app paints nothing, and covering every display as it is shown and as they change. The sizes above are then unused." }
+               },
+               "additionalProperties": false
+             }

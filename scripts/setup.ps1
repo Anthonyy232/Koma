@@ -19,19 +19,12 @@ Invoke-Native git -C $exact fetch --depth 1 origin $commit
 Invoke-Native git -C $exact checkout --quiet --force FETCH_HEAD
 Invoke-Native git -C $exact apply --whitespace=nowarn (Join-Path $root 'patches\exact-overlay.patch')
 
-# Exact's build scripts run its own tooling, which resolves offline.
-Push-Location $exact
-try {
-    Invoke-Native bun install --frozen-lockfile
-    Invoke-Native cargo fetch --locked
-} finally {
-    Pop-Location
-}
+Invoke-Native bun install --cwd $exact --frozen-lockfile
 Push-Location $root
 try {
+    # Links .exact/checkout to the checkout, which the packages' paths go through.
+    Invoke-Native bun exact.mjs --help
     Invoke-Native bun install --frozen-lockfile
-    # Koma's build asks Cargo about its own crates offline too.
-    Invoke-Native cargo fetch --locked
 } finally {
     Pop-Location
 }

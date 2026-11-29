@@ -1,4 +1,4 @@
-// Run by `scripts/test.ps1`, headless on a fixture display. The driver has no window to put away, so
+// Run by `bun exact.mjs test windows`, headless on a fixture display. The driver has no window to put away, so
 // a capture ending, the overlay and the real clipboard are checked with `tools/peek`.
 size 1440x900
 

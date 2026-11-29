@@ -1,6 +1,6 @@
 //! Drives Koma on the real desktop and looks at the result: a development tool.
 //!
-//!   peek run:target/debug/Koma.exe wait:1500 drag:300,300,900,700 shot:out.png key:escape kill
+//!   peek run:dist-windows/Koma.exe wait:1500 drag:300,300,900,700 shot:out.png key:escape kill
 //!
 //! Steps run in order. Input goes only to Koma: keys while its window has the keyboard, the
 //! pointer only onto its window, at physical pixels from that window's top left. A `shot` crop

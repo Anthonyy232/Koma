@@ -23,12 +23,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - run: cargo build --release -p koma-windows
+      - run: bun exact.mjs windows --release
       # Onto the draft written for this version, or a new one.
       - run: |
           gh release view $env:TAG *> $null
           if ($LASTEXITCODE) { gh release create $env:TAG --draft --verify-tag --title "Koma $($env:TAG.TrimStart('v'))" }
-          gh release upload $env:TAG target/release/Koma.exe --clobber
+          gh release upload $env:TAG dist-windows/Koma.exe --clobber
         env:
           TAG: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}

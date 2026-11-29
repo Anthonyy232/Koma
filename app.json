@@ -1,7 +1,16 @@
 {
-  "$schema": "vendor/exact/scripts/app.schema.json",
+  "$schema": ".exact/checkout/scripts/app.schema.json",
   "name": "Koma",
+  "version": "0.1.0",
+  "icons": [
+    { "src": "assets/icon.png", "sizes": "256x256", "type": "image/png" },
+    { "src": "assets/icon-32.png", "sizes": "32x32", "type": "image/png" },
+    { "src": "assets/icon-24.png", "sizes": "24x24", "type": "image/png" },
+    { "src": "assets/icon-20.png", "sizes": "20x20", "type": "image/png" },
+    { "src": "assets/icon-16.png", "sizes": "16x16", "type": "image/png" }
+  ],
   "app": { "id": "com.anthonyla.koma", "name": "Koma" },
-  "host": { "windows": { "window": { "keepRunning": true } } },
-  "deploy": { "store": { "windows": "0" } }
+  "host": { "windows": { "window": { "keepRunning": true, "overlay": true } } },
+  "deploy": { "store": { "windows": "0" } },
+  "rust": { "data": { "crate": "koma-data", "type": "koma_data::Koma" } }
 }

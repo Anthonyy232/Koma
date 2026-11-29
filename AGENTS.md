@@ -1,6 +1,6 @@
 # Working on Koma
 
-A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark it up, and copy or save it. The interface is Exact contract files, with Rust for the pixels and the Windows host. It reaches people as a single `Koma.exe` on GitHub Releases. `scripts/setup.ps1` fetches the Exact checkout it builds against.
+A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark it up, and copy or save it. The interface is Exact contract files, with Rust for the pixels; Exact generates the Windows host from `app.json`. It reaches people as a single `Koma.exe` on GitHub Releases. `scripts/setup.ps1` fetches the Exact checkout it builds against.
 
 ## Code
 
@@ -28,8 +28,9 @@ A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark
 
 ## Koma
 
-- Exact is not in this repo. `scripts/setup.ps1` puts it in `vendor/exact` at the commit in `patches/exact.commit` with `patches/exact-overlay.patch` applied. Change Exact only through that patch, and remake the patch when the commit moves.
-- Read `vendor/exact/docs/contract-for-agents.md` and `agent-pitfalls.md` before writing contract code.
+- Exact is not in this repo. `scripts/setup.ps1` puts it in `vendor/exact` at the commit in `patches/exact.commit` with `patches/exact-overlay.patch` applied. The patch holds only what Exact lacks and Koma can't ship without (the overlay window); file the gap upstream rather than patching or working around the framework, and drop the patch when Exact has it. Remake the patch when the commit moves.
+- Read `vendor/exact/docs/start-here.md` first; `contract-for-agents.md` and `agent-pitfalls.md` are lookup.
+- Build and test through `bun exact.mjs` (`windows`, `test windows`); it writes the Cargo workspace under `.exact/`, which `data/` joins. `tools/peek` is its own workspace.
 - Behaviour belongs in the `.contract` files. Rust does only what a contract can't, and `data/` has no platform code.
 - The contract tests run headless: they can't see the overlay, a capture ending or the real clipboard. Check those on the real desktop with `tools/peek`.
 - Koma pictures whatever is on screen. Run it over invented content when capturing for docs, never the owner's windows.
@@ -65,7 +66,7 @@ A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark
 
 ## Releases
 
-- Bump commit `chore: release vX.Y.Z`; tag `vX.Y.Z`, which must match the version in `Cargo.toml` and `windows/koma.manifest`.
+- Bump commit `chore: release vX.Y.Z`; tag `vX.Y.Z`, which must match `version` in `app.json`.
 - Title `Koma X.Y.Z`.
 - Notes: banner image first, then `### New`, `### Improved`, `### Fixed` (only those that apply). One line per change, written for users; no internals, dependency lists or test counts. End with the install link(s) and the full changelog link.
 - Banner: built and hosted on the `media` branch; reference its raw URL.
@@ -77,3 +78,34 @@ A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark
 - Leave changes you didn't make alone. Clean up scratch files, processes and emulators.
 - Say what was checked and how, and what wasn't.
 - Short replies; one recommendation, not a list of options.
+
+<!-- exact:begin (exact new writes this block; bun exact.mjs update rewrites it) -->
+# koma: an Exact app
+
+Run `bun exact.mjs --help` first to create `.exact/checkout`; set `EXACT=<checkout>` if needed.
+
+`app.contract` is the view, `data/src/lib.rs` the data module (Rust), `app.test.contract` the tests, `app.json`
+the manifest: set `app.name` and `app.id` before building. The app uses Exact at
+`.exact/checkout` by path (`EXACT` overrides it).
+
+Its data module's guide is .exact/checkout/docs/reference.md, "Rust data sources". .exact/checkout/docs/start-here-site.md (a site) or
+.exact/checkout/docs/start-here.md is the only required reading. `bun exact.mjs contract vocab <name>` answers a
+name (none: the card); `bun exact.mjs docs <heading words>` a guide's
+section. Run `bun exact.mjs verify` when the features work, and `verify ios|android` at the end for a
+phone app. When an iPhone app is ready to try, run `bun exact.mjs share` and send its link;
+repeat for each change the person should see. `bun exact.mjs help` lists the verbs, including
+app.json's `"commands"`.
+`bun exact.mjs update` refreshes files. Native verbs (`ios`, `mac`, `linux`, `android`, `windows`)
+name their platform in app.json on first use and build in a generated workspace;
+`update --without <platform>` stops shipping it.
+`bun .exact/checkout/scripts/exact.mjs setup --check` names what a native build lacks (`--platform ios --device` for a phone's: `share`, `ios --device`).
+
+Generated, so don't edit: `exact.mjs` and this block.
+
+## Feedback (required)
+
+When a doc was wrong or missing, a workaround was needed, something took several tries or a
+command confused you, record it: `bun exact.mjs feedback note "<what happened>"`. It attaches
+exact2's commit and the last exit code, never output or code. `bun exact.mjs feedback status` says
+whether notes are sent and whether to keep a diary; under `never`, skip all of this.
+<!-- exact:end -->

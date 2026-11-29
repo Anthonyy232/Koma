@@ -1,9 +1,12 @@
 [package]
 name = "peek"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
 publish = false
+
+# Its own workspace: a development tool, apart from the app's.
+[workspace]
 
 [dependencies]
 png = "0.18"

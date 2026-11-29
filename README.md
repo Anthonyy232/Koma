@@ -84,14 +84,14 @@ Windows keeps PrtSc for its own Snipping Tool until you tell it otherwise, and K
 
 ## Building from source
 
-You need git, [rustup](https://rustup.rs), [Bun](https://bun.sh) 1.4.2 and the Windows SDK, whose `fxc.exe` must be on your `PATH`. In PowerShell:
+You need git, [rustup](https://rustup.rs), [Bun](https://bun.sh) 1.4.2, and Visual Studio's C++ build tools with the Windows SDK. In PowerShell:
 
 ```powershell
 scripts\setup.ps1
-cargo build --release -p koma-windows
+bun exact.mjs windows --release
 ```
 
-`setup.ps1` fetches [Exact](https://github.com/expo/exact), the framework Koma is written in, at the commit Koma pins, and applies Koma's patch to it. The program is built to `target\release\Koma.exe`. `scripts\check.ps1` runs the formatter, the lints and the tests.
+`setup.ps1` fetches [Exact](https://github.com/expo/exact), the framework Koma is written in, at the commit Koma pins, and applies Koma's patch to it. The program is built to `dist-windows\Koma.exe`. `scripts\check.ps1` runs the tests, the formatter and the lints.
 
 ## Contributing
 

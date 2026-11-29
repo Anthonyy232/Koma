@@ -49,11 +49,6 @@ fn text(value: &Value) -> Result<&str, DataError> {
 }
 
 impl DataSource for Koma {
-    // `app.json`'s `app.id`: a hand-written host gets no storage without it.
-    fn app_id(&self) -> &str {
-        "com.anthonyla.koma"
-    }
-
     fn grants(&self) -> &str {
         crate::GRANTS
     }

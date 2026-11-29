@@ -3,10 +3,10 @@
   "private": true,
   "license": "GPL-3.0-only",
   "dependencies": {
-    "@exact/clipboard": "file:vendor/exact/packages/clipboard",
-    "@exact/global-shortcuts": "file:vendor/exact/packages/global-shortcuts",
-    "@exact/login-item": "file:vendor/exact/packages/login-item",
-    "@exact/screen-capture": "file:vendor/exact/packages/screen-capture",
-    "@exact/window-management": "file:vendor/exact/packages/window-management"
+    "@exact/clipboard": "file:.exact/checkout/packages/clipboard",
+    "@exact/global-shortcuts": "file:.exact/checkout/packages/global-shortcuts",
+    "@exact/login-item": "file:.exact/checkout/packages/login-item",
+    "@exact/screen-capture": "file:.exact/checkout/packages/screen-capture",
+    "@exact/window-management": "file:.exact/checkout/packages/window-management"
   }
 }

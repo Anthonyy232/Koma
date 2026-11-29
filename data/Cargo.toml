@@ -2,14 +2,15 @@
 name = "koma-data"
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license = "GPL-3.0-only"
 publish = false
+workspace = "../.exact/shells"
 
 [dependencies]
-exact-data = { path = "../vendor/exact/data" }
-exact-runner = { path = "../vendor/exact/runner" }
+exact-data.workspace = true
+exact-runner.workspace = true
 png = "0.18"
 serde_json = "1"
 
 [build-dependencies]
-contract = { path = "../vendor/exact/contract/cli" }
+contract.workspace = true

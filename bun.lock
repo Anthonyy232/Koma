@@ -5,23 +5,23 @@
     "": {
       "name": "koma",
       "dependencies": {
-        "@exact/clipboard": "file:vendor/exact/packages/clipboard",
-        "@exact/global-shortcuts": "file:vendor/exact/packages/global-shortcuts",
-        "@exact/login-item": "file:vendor/exact/packages/login-item",
-        "@exact/screen-capture": "file:vendor/exact/packages/screen-capture",
-        "@exact/window-management": "file:vendor/exact/packages/window-management",
+        "@exact/clipboard": "file:.exact/checkout/packages/clipboard",
+        "@exact/global-shortcuts": "file:.exact/checkout/packages/global-shortcuts",
+        "@exact/login-item": "file:.exact/checkout/packages/login-item",
+        "@exact/screen-capture": "file:.exact/checkout/packages/screen-capture",
+        "@exact/window-management": "file:.exact/checkout/packages/window-management",
       },
     },
   },
   "packages": {
-    "@exact/clipboard": ["@exact/clipboard@file:vendor/exact/packages/clipboard", {}],
+    "@exact/clipboard": ["@exact/clipboard@file:.exact/checkout/packages/clipboard", {}],
 
-    "@exact/global-shortcuts": ["@exact/global-shortcuts@file:vendor/exact/packages/global-shortcuts", {}],
+    "@exact/global-shortcuts": ["@exact/global-shortcuts@file:.exact/checkout/packages/global-shortcuts", {}],
 
-    "@exact/login-item": ["@exact/login-item@file:vendor/exact/packages/login-item", {}],
+    "@exact/login-item": ["@exact/login-item@file:.exact/checkout/packages/login-item", {}],
 
-    "@exact/screen-capture": ["@exact/screen-capture@file:vendor/exact/packages/screen-capture", {}],
+    "@exact/screen-capture": ["@exact/screen-capture@file:.exact/checkout/packages/screen-capture", {}],
 
-    "@exact/window-management": ["@exact/window-management@file:vendor/exact/packages/window-management", {}],
+    "@exact/window-management": ["@exact/window-management@file:.exact/checkout/packages/window-management", {}],
   }
 }
