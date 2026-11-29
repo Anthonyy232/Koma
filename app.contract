@@ -324,7 +324,7 @@ component Koma
         box position="absolute" left=(x + w) right=0 top=y height=h background-color="shade"
 
         if shown
-          canvas surface=ink(marks.concat(draft), x, y, stills, turn, scale) position="absolute" left=x top=y width=w height=h
+          canvas surface=ink(marks.concat(draft), x, y, stills, scale) position="absolute" left=x top=y width=w height=h
           box position="absolute" left=(x - 1) top=(y - 1) width=(w + 2) height=(h + 2) box-sizing="border-box"
             border="1px solid hud.ink" box-shadow="0 0 0 1px shade"
           text `${round(w * scale)} × ${round(h * scale)}` class=Label

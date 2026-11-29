@@ -16,28 +16,22 @@ use std::path::PathBuf;
 
 #[derive(Default)]
 pub struct Koma {
-    /// What pixelation reads, and the showing (`turn`) it is for.
-    desktop: Option<(f64, Screen)>,
+    /// What pixelation reads, and the paths of the stills it was read from.
+    screen: Option<(Vec<String>, Screen)>,
     /// Where `app:/tmp` is on this machine.
     scratch: PathBuf,
 }
 
 impl Koma {
-    fn screen(
-        &mut self,
-        stills: &[ScreenCapture],
-        turn: f64,
-        scale: f64,
-    ) -> Result<&Screen, DrawError> {
-        let (_, screen) = match self.desktop.take() {
-            Some(kept) if kept.0 == turn => self.desktop.insert(kept),
-            _ => {
-                let screen = Screen::read(stills, &self.scratch, scale)
-                    .map_err(|error| DrawError::Message(error.to_string()))?;
-                self.desktop.insert((turn, screen))
-            }
+    /// `scale` follows from `stills`, so their paths are key enough.
+    fn screen(&mut self, stills: &[ScreenCapture], scale: f64) -> Result<&Screen, DrawError> {
+        let paths: Vec<_> = stills.iter().map(|still| still.path.clone()).collect();
+        let screen = match self.screen.take() {
+            Some((read, screen)) if read == paths => screen,
+            _ => Screen::read(stills, &self.scratch, scale)
+                .map_err(|error| DrawError::Message(error.to_string()))?,
         };
-        Ok(screen)
+        Ok(&self.screen.insert((paths, screen)).1)
     }
 }
 
@@ -59,7 +53,7 @@ fs.write screenshots:/"
     }
 
     fn canvas_surfaces(&self) -> Vec<(String, usize)> {
-        vec![("screen".into(), 1), ("ink".into(), 6)]
+        vec![("screen".into(), 1), ("ink".into(), 5)]
     }
 
     fn draw_2d(
@@ -77,20 +71,19 @@ fs.write screenshots:/"
                 let stills = Vec::<ScreenCapture>::from_value(stills).ok_or_else(bad)?;
                 ink::desktop(ctx, &stills, 0.0, 0.0);
             }
-            ("ink", [marks, left, top, stills, turn, scale]) => {
-                let (Some(marks), Some(left), Some(top), Some(stills), Some(turn), Some(scale)) = (
+            ("ink", [marks, left, top, stills, scale]) => {
+                let (Some(marks), Some(left), Some(top), Some(stills), Some(scale)) = (
                     Vec::<Mark>::from_value(marks),
                     left.as_number(),
                     top.as_number(),
                     Vec::<ScreenCapture>::from_value(stills),
-                    turn.as_number(),
                     scale.as_number(),
                 ) else {
                     return Err(bad());
                 };
                 ink::desktop(ctx, &stills, left, top);
                 let screen = if marks.iter().any(|mark| mark.tool == "pixelate") {
-                    Some(self.screen(&stills, turn, scale)?)
+                    Some(self.screen(&stills, scale)?)
                 } else {
                     None
                 };
@@ -138,7 +131,8 @@ fs.write screenshots:/"
                 Ok(Answer::Later(storage::request("fs.copyFile", copy)))
             }
             ("forget", [folder]) => {
-                self.desktop = None;
+                // No summed copy of the desktop outlives its files.
+                self.screen = None;
                 Ok(Answer::Later(storage::request(
                     "fs.rm",
                     json!({"path": text(folder)?}),
@@ -171,7 +165,47 @@ fs.write screenshots:/"
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shapes::DOMRect;
     use exact_runner::exact_canvas::list::{self, Op};
+    use std::fs;
+
+    #[test]
+    fn pixelation_reads_a_capture_once_and_never_shows_an_earlier_one() {
+        let scratch = std::env::temp_dir().join(format!("koma-{}", std::process::id()));
+        fs::create_dir_all(&scratch).unwrap();
+        let mut encoder =
+            png::Encoder::new(fs::File::create(scratch.join("black.png")).unwrap(), 12, 12);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_image_data(&[0; 12 * 12 * 4]).unwrap();
+        writer.finish().unwrap();
+        let mut black = ScreenCapture {
+            path: "app:/tmp/black.png".into(),
+            width: 12.0,
+            height: 12.0,
+            ..Default::default()
+        };
+        black.screen.client_rect = Some(DOMRect {
+            width: 12.0,
+            height: 12.0,
+            ..Default::default()
+        });
+        let other = [ScreenCapture {
+            path: "app:/tmp/other.png".into(),
+            ..black.clone()
+        }];
+        let black = [black];
+        let mut koma = Koma {
+            scratch: scratch.clone(),
+            ..Default::default()
+        };
+        koma.screen(&black, 1.0).unwrap();
+        fs::remove_dir_all(&scratch).unwrap();
+        // Files gone: only what was read can answer.
+        assert!(koma.screen(&black, 1.0).is_ok());
+        assert!(koma.screen(&other, 1.0).is_err());
+    }
 
     #[test]
     fn the_desktop_canvas_is_cleared_where_no_still_lands() {
