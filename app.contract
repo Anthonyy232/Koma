@@ -147,7 +147,7 @@ component Koma
   derive labelOver = y - labelRise() >= roomY + 4 and barY > y
 
   // Freeze before showing, so the picture has what was open.
-  action heard(id: string)
+  action heard
     if not live
       begin()
   action begin
@@ -253,7 +253,7 @@ component Koma
     if drag == "draw" and moved
       draft = draft.map(d => Mark(d, x1=px, y1=py, path=(d.tool == "pen" ? d.path.concat([Point(x=px, y=py)]) : d.path)))
 
-  action up(e: PointerEvent)
+  action up
     // Too small to be meant: no selection, or the one before the resize.
     let small = w < 4 or h < 4
     if drag == "resize" and small
