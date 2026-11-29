@@ -48,118 +48,147 @@ fn main() {
     let mut child: Option<Child> = None;
     for step in std::env::args().skip(1) {
         let (verb, rest) = step.split_once(':').unwrap_or((&step, ""));
-        match verb {
-            "run" => {
-                let mut parts = rest.split(',');
-                let exe = parts.next().unwrap();
-                let mut launch = std::process::Command::new(exe)
-                    .args(parts)
-                    .spawn()
-                    .expect("run");
-                // Koma is one process: a launch while it runs hands over to it and ends.
-                if child.is_some() {
-                    launch.wait().expect("run");
-                } else {
-                    child = Some(launch);
-                }
+        // Stop Koma: left running, it may hold its overlay over the desktop.
+        if let Err(why) = perform(verb, rest, &mut child) {
+            eprintln!("peek: {verb}: {why}");
+            if let Some(child) = child.as_mut() {
+                stop(child);
             }
-            "wait" => sleep(Duration::from_millis(rest.parse().expect("wait:<ms>"))),
-            "shot" => {
-                let (path, rect) = match rest.split_once('@') {
-                    Some((path, crop)) => {
-                        let n = numbers(crop);
-                        (
-                            path,
-                            Rect {
-                                x: n[0],
-                                y: n[1],
-                                width: n[2],
-                                height: n[3],
-                            },
-                        )
-                    }
-                    None => (rest, desktop()),
-                };
-                save(
-                    path,
-                    rect.width as usize,
-                    rect.height as usize,
-                    capture(rect),
-                );
-            }
-            "clip" => {
-                if let Err(why) = clipboard_png(rest) {
-                    refuse(child.as_mut(), &format!("clip: {why}"));
-                }
-            }
-            "exit" | "kill" => {
-                let Some(running) = child.as_mut() else {
-                    refuse(None, &format!("{verb}: no `run` before it"));
-                };
-                if verb == "kill" {
-                    stop(running);
-                } else {
-                    println!("exit: {:?}", running.wait().expect("exit").code());
-                }
-            }
-            "global" => chord(rest),
-            "key" | "text" => {
-                if !is_koma(unsafe { GetForegroundWindow() }) {
-                    refuse(
-                        child.as_mut(),
-                        "Koma does not have the keyboard; no input sent",
-                    );
-                }
-                if verb == "key" {
-                    chord(rest);
-                } else {
-                    rest.encode_utf16().for_each(|unit| {
-                        key(0, unit, KEYEVENTF_UNICODE);
-                        key(0, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
-                    });
-                }
-            }
-            "move" | "click" | "drag" => {
-                let n = numbers(rest);
-                // Per point: a display waking mid-drag moves the window.
-                let on_screen = |x: i32, y: i32| {
-                    let mut point = POINT { x, y };
-                    unsafe { ClientToScreen(koma(), &mut point) };
-                    point
-                };
-                if !is_koma(unsafe { WindowFromPoint(on_screen(n[0], n[1])) }) {
-                    refuse(
-                        child.as_mut(),
-                        "that point is not on Koma's window; no input sent",
-                    );
-                }
-                let at = |x: i32, y: i32, flags: u32| {
-                    let point = on_screen(x, y);
-                    pointer(point.x, point.y, flags)
-                };
-                at(n[0], n[1], 0);
-                if verb != "move" {
-                    at(n[0], n[1], MOUSEEVENTF_LEFTDOWN);
-                }
-                if verb == "drag" {
-                    for i in 1..=12 {
-                        sleep(Duration::from_millis(20));
-                        at(
-                            n[0] + (n[2] - n[0]) * i / 12,
-                            n[1] + (n[3] - n[1]) * i / 12,
-                            0,
-                        );
-                    }
-                }
-                if verb != "move" {
-                    sleep(Duration::from_millis(40));
-                    let end = if verb == "drag" { 2 } else { 0 };
-                    at(n[end], n[end + 1], MOUSEEVENTF_LEFTUP);
-                }
-            }
-            _ => refuse(child.as_mut(), &format!("unknown step `{step}`")),
+            std::process::exit(2)
         }
     }
+}
+
+fn perform(verb: &str, rest: &str, child: &mut Option<Child>) -> Result<(), String> {
+    match verb {
+        "run" => {
+            let mut parts = rest.split(',');
+            let exe = parts.next().unwrap();
+            let mut launch = std::process::Command::new(exe)
+                .args(parts)
+                .spawn()
+                .map_err(|why| format!("`{exe}`: {why}"))?;
+            // Koma is one process: a launch while it runs hands over to it and ends.
+            if child.is_some() {
+                launch.wait().map_err(|why| why.to_string())?;
+            } else {
+                *child = Some(launch);
+            }
+        }
+        "wait" => {
+            let ms = rest
+                .parse()
+                .map_err(|_| format!("`{rest}` is not a number of milliseconds"))?;
+            sleep(Duration::from_millis(ms));
+        }
+        "shot" => {
+            let (path, rect) = match rest.split_once('@') {
+                Some((path, crop)) => {
+                    let [x, y, width, height] = numbers(crop)?;
+                    let d = desktop();
+                    // Subtracted, not added: no overflow.
+                    if !(x >= d.x
+                        && y >= d.y
+                        && width > 0
+                        && height > 0
+                        && width <= d.x + d.width - x
+                        && height <= d.y + d.height - y)
+                    {
+                        return Err("the crop is not on the desktop".into());
+                    }
+                    (
+                        path,
+                        Rect {
+                            x,
+                            y,
+                            width,
+                            height,
+                        },
+                    )
+                }
+                None => (rest, desktop()),
+            };
+            save(
+                path,
+                rect.width as usize,
+                rect.height as usize,
+                capture(rect),
+            )?;
+        }
+        "clip" => clipboard_png(rest)?,
+        "exit" | "kill" => {
+            let Some(running) = child.as_mut() else {
+                return Err("no `run` before it".into());
+            };
+            if verb == "kill" {
+                stop(running);
+            } else {
+                println!(
+                    "exit: {:?}",
+                    running.wait().map_err(|why| why.to_string())?.code()
+                );
+            }
+        }
+        "global" => press(&chord(rest)?),
+        "key" | "text" => {
+            let keys = if verb == "key" {
+                chord(rest)?
+            } else {
+                Vec::new()
+            };
+            if !is_koma(unsafe { GetForegroundWindow() }) {
+                return Err("Koma does not have the keyboard; no input sent".into());
+            }
+            if verb == "key" {
+                press(&keys);
+            } else {
+                rest.encode_utf16().for_each(|unit| {
+                    key(0, unit, KEYEVENTF_UNICODE);
+                    key(0, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
+                });
+            }
+        }
+        "move" | "click" | "drag" => {
+            // From and to; the same point unless dragging.
+            let [x, y, x2, y2] = if verb == "drag" {
+                numbers(rest)?
+            } else {
+                let [x, y] = numbers(rest)?;
+                [x, y, x, y]
+            };
+            // Per point: a display waking mid-drag moves the window.
+            let on_screen = |x: i32, y: i32| {
+                let mut point = POINT { x, y };
+                unsafe { ClientToScreen(koma(), &mut point) };
+                point
+            };
+            for (x, y) in [(x, y), (x2, y2)] {
+                if !is_koma(unsafe { WindowFromPoint(on_screen(x, y)) }) {
+                    return Err(format!("{x},{y} is not on Koma's window; no input sent"));
+                }
+            }
+            let at = |x: i32, y: i32, flags: u32| {
+                let point = on_screen(x, y);
+                pointer(point.x, point.y, flags)
+            };
+            at(x, y, 0);
+            if verb != "move" {
+                at(x, y, MOUSEEVENTF_LEFTDOWN);
+            }
+            if verb == "drag" {
+                for i in 1..=12 {
+                    sleep(Duration::from_millis(20));
+                    at(x + (x2 - x) * i / 12, y + (y2 - y) * i / 12, 0);
+                }
+            }
+            if verb != "move" {
+                sleep(Duration::from_millis(40));
+                at(x2, y2, MOUSEEVENTF_LEFTUP);
+            }
+        }
+        _ => return Err("unknown step".into()),
+    }
+    Ok(())
 }
 
 fn stop(child: &mut Child) {
@@ -169,19 +198,18 @@ fn stop(child: &mut Child) {
     let _ = child.wait();
 }
 
-fn numbers(text: &str) -> Vec<i32> {
-    text.split(',')
-        .map(|n| n.trim().parse().expect("a number"))
-        .collect()
-}
-
-/// Stop Koma and give up: never send input anywhere else or pass a failed check.
-fn refuse(child: Option<&mut Child>, why: &str) -> ! {
-    eprintln!("peek: {why}");
-    if let Some(child) = child {
-        stop(child);
-    }
-    std::process::exit(2)
+/// Exactly `N` comma-separated integers.
+fn numbers<const N: usize>(text: &str) -> Result<[i32; N], String> {
+    let n = text
+        .split(',')
+        .map(|n| {
+            n.trim()
+                .parse()
+                .map_err(|_| format!("`{n}` is not a number"))
+        })
+        .collect::<Result<Vec<i32>, _>>()?;
+    n.try_into()
+        .map_err(|n: Vec<i32>| format!("{N} numbers wanted, {} given", n.len()))
 }
 
 fn is_koma(window: HWND) -> bool {
@@ -254,49 +282,53 @@ fn send(input: INPUT) {
 }
 
 /// `ctrl+shift+z`, `escape`, `enter`, `a`.
-fn chord(text: &str) {
-    let keys: Vec<u16> = text
-        .split('+')
+fn chord(text: &str) -> Result<Vec<u16>, String> {
+    text.split('+')
         .map(|name| match name {
-            "ctrl" => VK_CONTROL,
-            "shift" => VK_SHIFT,
-            "escape" => VK_ESCAPE,
-            "enter" => VK_RETURN,
-            "printscreen" => VK_SNAPSHOT,
-            one if one.len() == 1 => one.to_ascii_uppercase().as_bytes()[0] as u16,
-            other => panic!("unknown key `{other}`"),
+            "ctrl" => Ok(VK_CONTROL),
+            "shift" => Ok(VK_SHIFT),
+            "escape" => Ok(VK_ESCAPE),
+            "enter" => Ok(VK_RETURN),
+            "printscreen" => Ok(VK_SNAPSHOT),
+            one if one.len() == 1 && one.as_bytes()[0].is_ascii_alphanumeric() => {
+                Ok(one.as_bytes()[0].to_ascii_uppercase() as u16)
+            }
+            other => Err(format!("unknown key `{other}`; no input sent")),
         })
-        .collect();
+        .collect()
+}
+
+fn press(keys: &[u16]) {
     keys.iter().for_each(|&vk| key(vk, 0, 0));
     keys.iter()
         .rev()
         .for_each(|&vk| key(vk, 0, KEYEVENTF_KEYUP));
 }
 
-fn save(path: &str, width: usize, height: usize, bgra: Vec<u8>) {
+fn save(path: &str, width: usize, height: usize, bgra: Vec<u8>) -> Result<(), String> {
     let rgb: Vec<u8> = bgra
         .as_chunks::<4>()
         .0
         .iter()
         .flat_map(|p| [p[2], p[1], p[0]])
         .collect();
-    let file = BufWriter::new(File::create(path).expect(path));
-    let mut encoder = png::Encoder::new(file, width as u32, height as u32);
+    let file = File::create(path).map_err(|why| format!("`{path}`: {why}"))?;
+    let mut encoder = png::Encoder::new(BufWriter::new(file), width as u32, height as u32);
     encoder.set_color(png::ColorType::Rgb);
     encoder
         .write_header()
-        .unwrap()
-        .write_image_data(&rgb)
-        .unwrap();
+        .and_then(|mut writer| writer.write_image_data(&rgb))
+        .map_err(|why| format!("`{path}`: {why}"))?;
     println!("shot: {path} {width}x{height}");
+    Ok(())
 }
 
 /// The clipboard's registered `PNG` format, which Exact offers first.
-fn clipboard_png(path: &str) -> Result<(), &'static str> {
+fn clipboard_png(path: &str) -> Result<(), String> {
     let name: Vec<u16> = "PNG".encode_utf16().chain(Some(0)).collect();
     let png = unsafe {
         if OpenClipboard(std::ptr::null_mut()) == 0 {
-            return Err("the clipboard is busy");
+            return Err("the clipboard is busy".into());
         }
         let handle = GetClipboardData(RegisterClipboardFormatW(name.as_ptr()));
         let data = GlobalLock(handle).cast::<u8>();
@@ -308,7 +340,7 @@ fn clipboard_png(path: &str) -> Result<(), &'static str> {
         CloseClipboard();
         png.ok_or("no PNG on the clipboard")?
     };
-    std::fs::write(path, &png).expect(path);
+    std::fs::write(path, &png).map_err(|why| format!("`{path}`: {why}"))?;
     println!("clip: {path} {} bytes", png.len());
     Ok(())
 }
@@ -378,4 +410,18 @@ fn capture(rect: Rect) -> Vec<u8> {
         ReleaseDC(std::ptr::null_mut(), screen);
     }
     pixels
+}
+
+#[cfg(test)]
+mod tests {
+    use super::numbers;
+
+    #[test]
+    fn numbers_wants_exactly_its_count() {
+        assert_eq!(numbers(" 1, -2"), Ok([1, -2]));
+        assert!(numbers::<2>("1").is_err());
+        assert!(numbers::<2>("1,2,3").is_err());
+        assert!(numbers::<2>("1,x").is_err());
+        assert!(numbers::<2>("").is_err());
+    }
 }
