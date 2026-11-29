@@ -1,6 +1,5 @@
 //! Koma on any host: its data source and what it draws. No platform code.
 
-mod desktop;
 pub mod ink;
 mod source;
 

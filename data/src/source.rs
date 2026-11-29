@@ -1,7 +1,6 @@
 //! What the interface asks of the desktop.
 
 use crate::{
-    desktop,
     ink::{self, Screen},
     modules::clipboard,
     shapes::{ContractValue, Done, Mark, ScreenCapture},
@@ -33,7 +32,7 @@ impl Koma {
         let (_, screen) = match self.desktop.take() {
             Some(kept) if kept.0 == turn => self.desktop.insert(kept),
             _ => {
-                let screen = desktop::read(stills, &self.scratch, scale)
+                let screen = Screen::read(stills, &self.scratch, scale)
                     .map_err(|error| DrawError::Message(error.to_string()))?;
                 self.desktop.insert((turn, screen))
             }
