@@ -1,7 +1,16 @@
 diff --git a/contract/cli/src/manifest.rs b/contract/cli/src/manifest.rs
-index 545d71133..5e1663b69 100644
+index 545d7113..47fbc477 100644
 --- a/contract/cli/src/manifest.rs
 +++ b/contract/cli/src/manifest.rs
+@@ -264,7 +264,7 @@ impl Manifest {
+ 
+     /// `host.windows.window` as the Rust expression of the
+     /// `exact_windows::Window` the app opens in: the fields it names, the
+-    /// host's defaults for the rest (no `..` when it names all five, which
++    /// host's defaults for the rest (no `..` when it names all six, which
+     /// Clippy's `needless_update` would flag in the generated entry).
+     pub fn windows_window(&self) -> Result<String, String> {
+         let window = self.host("windows");
 @@ -297,7 +297,14 @@ impl Manifest {
              fields.push_str(&format!("keep_running: {keep}, "));
              named += 1;
@@ -19,7 +28,7 @@ index 545d71133..5e1663b69 100644
          } else {
              ""
 diff --git a/host/ink/src/device/d3d11/composition.rs b/host/ink/src/device/d3d11/composition.rs
-index 4d676a26a..01fb5ca56 100644
+index 4d676a26..01fb5ca5 100644
 --- a/host/ink/src/device/d3d11/composition.rs
 +++ b/host/ink/src/device/d3d11/composition.rs
 @@ -876,6 +876,12 @@ fn opaque_background(color: [u8; 4]) -> [u8; 4] {
@@ -36,7 +45,7 @@ index 4d676a26a..01fb5ca56 100644
          let backdrop = DWMSBT_MAINWINDOW;
          optional_backdrop(
 diff --git a/host/windows/src/appearance.rs b/host/windows/src/appearance.rs
-index 985fb8424..f85cffe8e 100644
+index 985fb842..f85cffe8 100644
 --- a/host/windows/src/appearance.rs
 +++ b/host/windows/src/appearance.rs
 @@ -22,9 +22,10 @@ use windows_sys::Win32::{
@@ -66,7 +75,7 @@ index 985fb8424..f85cffe8e 100644
          DefSubclassProc(window, message, wparam, lparam)
      }
 diff --git a/host/windows/src/lib.rs b/host/windows/src/lib.rs
-index 0c7a0b919..148a9d34f 100644
+index 0c7a0b91..148a9d34 100644
 --- a/host/windows/src/lib.rs
 +++ b/host/windows/src/lib.rs
 @@ -91,6 +91,11 @@ pub struct Window {
@@ -90,7 +99,7 @@ index 0c7a0b919..148a9d34f 100644
      }
  }
 diff --git a/host/windows/src/placement.rs b/host/windows/src/placement.rs
-index 0b59797a0..9c62e7a45 100644
+index 0b59797a..9c62e7a4 100644
 --- a/host/windows/src/placement.rs
 +++ b/host/windows/src/placement.rs
 @@ -48,6 +48,9 @@ pub(crate) enum State {
@@ -219,10 +228,10 @@ index 0b59797a0..9c62e7a45 100644
          }
          let Some((bounds, _)) = monitor(hwnd) else {
 diff --git a/host/windows/src/window.rs b/host/windows/src/window.rs
-index e6cf5a9ce..0cf8c0122 100644
+index f70a7926..b5994a89 100644
 --- a/host/windows/src/window.rs
 +++ b/host/windows/src/window.rs
-@@ -41,6 +41,7 @@ struct App<D: DataSource> {
+@@ -43,6 +43,7 @@ struct App<D: DataSource> {
      name: String,
      title: WindowTitle,
      min_size: (f32, f32),
@@ -230,7 +239,7 @@ index e6cf5a9ce..0cf8c0122 100644
      config: Config,
      painter: PainterBoot,
      window: Option<Rc<Window>>,
-@@ -333,6 +334,7 @@ pub(super) fn run<D: DataSource + Default + 'static, const DEVELOPMENT: bool>(
+@@ -311,6 +312,7 @@ pub(super) fn run<D: DataSource + Default + 'static, const DEVELOPMENT: bool>(
          name: name.to_owned(),
          title: WindowTitle::default(),
          min_size: (opening.min_width, opening.min_height),
@@ -238,7 +247,7 @@ index e6cf5a9ce..0cf8c0122 100644
          config,
          painter,
          window: None,
-@@ -492,7 +494,7 @@ impl<D: DataSource + Default + 'static> App<D> {
+@@ -470,7 +472,7 @@ impl<D: DataSource + Default + 'static> App<D> {
              if let Some(window) = &self.window {
                  // Winit has applied its DPI size by the next redraw. It preserves
                  // logical size even when that puts content below the desktop.
@@ -247,7 +256,7 @@ index e6cf5a9ce..0cf8c0122 100644
                      self.resized();
                  }
              }
-@@ -944,8 +946,19 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
+@@ -924,8 +926,19 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
              return;
          }
          boot_phase("resumed");
@@ -268,7 +277,7 @@ index e6cf5a9ce..0cf8c0122 100644
                  .with_no_redirection_bitmap(self.direct)
                  .with_visible(false)
                  .with_drag_and_drop(false)
-@@ -956,9 +969,7 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
+@@ -936,9 +949,7 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
                      (self.frame_limit.is_some()
                          && std::env::var_os("EXACT_AGENT_WINDOW_FULLSCREEN").is_some())
                      .then_some(Fullscreen::Borderless(None)),
@@ -279,7 +288,7 @@ index e6cf5a9ce..0cf8c0122 100644
          ) {
              Ok(value) => Rc::new(value),
              Err(e) => {
-@@ -967,7 +978,11 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
+@@ -947,7 +958,11 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
              }
          };
          boot_phase("window-created");
@@ -292,7 +301,7 @@ index e6cf5a9ce..0cf8c0122 100644
          self.accessibility = Some(crate::accessibility::Access::new(
              events,
              &window,
-@@ -1209,7 +1224,15 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
+@@ -1189,7 +1204,15 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
          ) {
              self.observe_monitor();
          }
@@ -310,7 +319,7 @@ index e6cf5a9ce..0cf8c0122 100644
              // its new scale with the old extent can clamp a list's scroll
              // position against a viewport that will never be shown.
 diff --git a/host/windows/src/window/lifecycle.rs b/host/windows/src/window/lifecycle.rs
-index 911e7a753..79668bfc4 100644
+index 911e7a75..79668bfc 100644
 --- a/host/windows/src/window/lifecycle.rs
 +++ b/host/windows/src/window/lifecycle.rs
 @@ -311,6 +311,10 @@ impl<D: DataSource + Default + 'static> App<D> {
@@ -325,7 +334,7 @@ index 911e7a753..79668bfc4 100644
              // hidden launch's window shows for the first time, no restore.
              self.tell_page(|page| {
 diff --git a/host/windows/src/window/tests.rs b/host/windows/src/window/tests.rs
-index 0265f6740..9a438ca49 100644
+index 7dd9db2e..b8162b24 100644
 --- a/host/windows/src/window/tests.rs
 +++ b/host/windows/src/window/tests.rs
 @@ -135,6 +135,7 @@ fn direct_window_blinks_without_a_softbuffer_surface() {
@@ -345,7 +354,7 @@ index 0265f6740..9a438ca49 100644
          window: None,
          surface: None,
 diff --git a/scripts/app.schema.json b/scripts/app.schema.json
-index abf3c1d13..2e62d03e1 100644
+index abf3c1d1..2e62d03e 100644
 --- a/scripts/app.schema.json
 +++ b/scripts/app.schema.json
 @@ -1065,7 +1065,8 @@
