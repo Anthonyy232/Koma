@@ -2,19 +2,22 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 
+# Windows PowerShell carries on past a failing native command.
+function Invoke-Native {
+    & $args[0] @($args | Select-Object -Skip 1)
+    if ($LASTEXITCODE) { throw "failed: $args" }
+}
+
 Push-Location $root
 try {
     # Builds Koma first, which also writes the workspace the data crate joins.
-    bun exact.mjs test windows
-    if ($LASTEXITCODE) { throw 'contract tests failed' }
+    Invoke-Native bun exact.mjs test windows
     foreach ($crate in 'data', 'tools\peek') {
         $manifest = Join-Path $crate 'Cargo.toml'
-        cargo fmt --manifest-path $manifest --check
-        if ($LASTEXITCODE) { throw "cargo fmt found unformatted code in $crate" }
-        cargo clippy --manifest-path $manifest --all-targets -- -D warnings
-        if ($LASTEXITCODE) { throw "clippy failed in $crate" }
-        cargo test --manifest-path $manifest
-        if ($LASTEXITCODE) { throw "unit tests failed in $crate" }
+        Invoke-Native cargo fmt --manifest-path $manifest --check
+        # Quoted: PowerShell drops a bare -- from a function's arguments.
+        Invoke-Native cargo clippy --manifest-path $manifest --all-targets '--' -D warnings
+        Invoke-Native cargo test --manifest-path $manifest
     }
 } finally {
     Pop-Location
