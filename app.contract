@@ -123,6 +123,7 @@ component Koma
   // Windows holds PrtSc for its Snipping Tool until its setting is off.
   derive reserved = match hotkey.reason { case some(why) => why == "reserved", case none => false }
   derive shown = chosen or drag == "select"
+  derive marked = marks.length > 0
   derive busy = drag == "select" or drag == "move" or drag == "resize"
   // The pointer's display, for the bar and messages: never across a seam. The window until known.
   derive room = match pointer { case some(at) => at.screen.clientRect, case none => none }
@@ -132,8 +133,8 @@ component Koma
   derive roomH = match room { case some(r) => r.height, case none => viewport.height }
   // Under the selection, else over it, else inside it; with no selection, at the foot of the display.
   derive barX = chosen ? clamp(x + w / 2 - barWidth() / 2, roomX + 8, max(roomX + 8, roomX + roomW - barWidth() - 8)) : roomX + (roomW - barWidth()) / 2
-  derive barY = chosen == false ? roomY + roomH - barHeight() - 64 : y + h + 12 + barHeight() <= roomY + roomH - 8 ? y + h + 12 : y - 12 - barHeight() >= roomY + 8 ? y - 12 - barHeight() : y + h - 12 - barHeight()
-  derive aim = press(zone(hx, hy, x, y, w, h), chosen, tool, marks.length > 0, writing)
+  derive barY = not chosen ? roomY + roomH - barHeight() - 64 : y + h + 12 + barHeight() <= roomY + roomH - 8 ? y + h + 12 : y - 12 - barHeight() >= roomY + 8 ? y - 12 - barHeight() : y + h - 12 - barHeight()
+  derive aim = press(zone(hx, hy, x, y, w, h), chosen, tool, marked, writing)
   derive cursor = aim == "resize" ? resizeCursor(edge(hx, x, x + w), edge(hy, y, y + h)) : aim == "move" ? "move" : aim == "write" ? "text" : aim == "nothing" ? "default" : "crosshair"
   // The size label sits over the selection, or inside it where the screen or the bar leaves no room.
   derive labelOver = y - roomY >= 30 and barY > y
@@ -185,7 +186,7 @@ component Koma
   action down(e: PointerEvent)
     let px = snap(e.offsetX, scale)
     let py = snap(e.offsetY, scale)
-    let does = press(zone(px, py, x, y, w, h), chosen, tool, marks.length > 0, writing)
+    let does = press(zone(px, py, x, y, w, h), chosen, tool, marked, writing)
     if writing
       write()
     if does == "select"
@@ -344,7 +345,7 @@ component Koma
             font-size=textSize(size) font-weight=600 line-height=1.3
 
         Toolbar(left=barX, top=barY, away=busy, tool=tool, color=color, size=size, writing=writing,
-          undoable=(marks.length > 0), redoable=(undone.length > 0),
+          undoable=marked, redoable=(undone.length > 0),
           pickTool=pickTool, pickColor=pickColor, pickSize=pickSize, undo=undo, redo=redo, cancel=cancel, leave=leave)
 
         column position="absolute" left=roomX width=roomW top=(roomY + 16) gap=8 align-items="center" pointer-events="none"

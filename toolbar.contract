@@ -124,8 +124,8 @@ component Toolbar
           title=weight.label aria-label=weight.label aria-pressed=(size == weight.size)
           box width=(weight.size + 4) height=(weight.size + 4) border-radius=(weight.size / 2 + 2) background-color="hud.ink"
       Divider()
-      Command(label="Undo", keys="Control+Z", icon="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3", off=(undoable == false), quiet=writing, run=undo)
-      Command(label="Redo", keys="Control+Shift+Z Control+Y", icon="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3", off=(redoable == false), quiet=writing, run=redo)
+      Command(label="Undo", keys="Control+Z", icon="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3", off=(not undoable), quiet=writing, run=undo)
+      Command(label="Redo", keys="Control+Shift+Z Control+Y", icon="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3", off=(not redoable), quiet=writing, run=redo)
       Divider()
       Command(label="Cancel", keys="Escape", icon="M6 6L18 18M18 6L6 18", off=false, quiet=false, run=cancel)
       Command(label="Save", keys="Control+S", icon="M12 4v11M7 11l5 5 5-5M5 20h14", off=false, quiet=writing, run=leave("save"))
