@@ -8,7 +8,7 @@ Generated images for [Koma](https://github.com/Anthonyy232/Koma), kept off `main
 | `fonts/` | Instrument Serif, under the SIL Open Font License (`OFL.txt`) |
 | `readme/demo.html` | The invented desktop Koma is captured over (`?dark` for the dark one) |
 | `readme/capture.cjs` | Shows the demo desktop full screen and drives Koma over it with `tools/peek`, into `readme/inputs/` |
-| `readme/build.cjs` | Writes `windows/koma.ico`, `.github/readme/*.png` and `site/img/*.png` in the checkout, and `social-preview.png` here |
+| `readme/build.cjs` | Writes `assets/icon.png`, `.github/readme/*.png` and `site/img/*.png` in the checkout, and `social-preview.png` here |
 | `social-preview.png` | The 1280x640 GitHub social preview |
 | `releases/banner.cjs` | Writes `releases/v<version>.png` from `releases/banners.json` |
 
@@ -28,7 +28,7 @@ npm ci && npx playwright install chromium
 node readme/build.cjs ../..
 ```
 
-The icon holds 16 to 256 px images: `assets/logo-small.svg` up to 32 px and `assets/logo.svg` above.
+The icon is `assets/logo.svg` at 256 px; Exact scales it to the smaller sizes.
 
 Commit `social-preview.png` here and the changed images on `main`. GitHub has no API for the social preview: upload `social-preview.png` in the repository settings under Social preview.
 
@@ -37,7 +37,7 @@ Commit `social-preview.png` here and the changed images on `main`. GitHub has no
 Only when the interface changed. Koma pictures the real desktop, so the capture takes over the primary display for a few seconds for each scheme: it opens `readme/demo.html` full screen in Chromium, starts Koma, selects an area, draws an arrow, an ellipse, a pixelated block and a text note, and saves the display's middle 1600x1000 points as `select-<scheme>.png` and `marks-<scheme>.png`. Keep your hands off the mouse and keyboard while it runs.
 
 ```bash
-(cd ../.. && cargo build -p koma-windows -p peek)   # with the Windows SDK's fxc on PATH
+(cd ../.. && bun exact.mjs windows && cargo build --manifest-path tools/peek/Cargo.toml)
 node readme/capture.cjs ../.. [<left> <top>]
 ```
 

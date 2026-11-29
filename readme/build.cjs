@@ -10,30 +10,13 @@ const site = path.join(koma, 'site/img');
 const b64 = file => 'data:image/png;base64,' + fs.readFileSync(path.join(inputs, file)).toString('base64');
 const mark = logo(koma);
 
-// The small cut up to 32 px, where the master's gap closes.
-const ICON_SIZES = [16, 20, 24, 32, 40, 48, 64, 256];
+// The small cut up to 32 px, where the master's gap closes; Exact scales the master for the rest.
+const ICONS = { 'icon.png': [256, 'logo.svg'], 'icon-32.png': [32, 'logo-small.svg'], 'icon-24.png': [24, 'logo-small.svg'], 'icon-20.png': [20, 'logo-small.svg'], 'icon-16.png': [16, 'logo-small.svg'] };
 async function icon(browser) {
-  const images = [];
-  for (const size of ICON_SIZES) {
-    const svg = logo(koma, size <= 32 ? 'logo-small.svg' : 'logo.svg');
-    const html = `<style>html, body { margin: 0; background: transparent; } svg { display: block; width: ${size}px; height: ${size}px; }</style>${svg}`;
-    images.push(await render(browser, html, undefined, { width: size, height: size, transparent: true }));
+  for (const [file, [size, svg]] of Object.entries(ICONS)) {
+    const html = `<style>html, body { margin: 0; background: transparent; } svg { display: block; width: ${size}px; height: ${size}px; }</style>${logo(koma, svg)}`;
+    await render(browser, html, path.join(koma, 'assets', file), { width: size, height: size, transparent: true });
   }
-  const header = Buffer.alloc(6 + 16 * images.length);
-  header.writeUInt16LE(1, 2);
-  header.writeUInt16LE(images.length, 4);
-  let offset = header.length;
-  images.forEach((png, i) => {
-    const entry = 6 + 16 * i;
-    // 0 stands for 256.
-    header[entry] = header[entry + 1] = ICON_SIZES[i] % 256;
-    header.writeUInt16LE(1, entry + 4);
-    header.writeUInt16LE(32, entry + 6);
-    header.writeUInt32LE(png.length, entry + 8);
-    header.writeUInt32LE(offset, entry + 12);
-    offset += png.length;
-  });
-  fs.writeFileSync(path.join(koma, 'windows/koma.ico'), Buffer.concat([header, ...images]));
 }
 
 const base = dark => `<!doctype html><meta charset="utf-8">${fonts}

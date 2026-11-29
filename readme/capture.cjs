@@ -1,7 +1,8 @@
 // node readme/capture.cjs <koma checkout> [<left> <top>] : Koma over the demo desktop, into readme/inputs/
-// Build first (`cargo build -p koma-windows -p peek` in the checkout). Takes over the primary display for a few
-// seconds a scheme: the demo page full screen, then Koma driven by tools/peek. <left> <top>: the primary
-// display's top left in Koma's window, in pixels (0 0 unless a display sits left of or above it).
+// Build first (`bun exact.mjs windows`, and `cargo build --manifest-path tools/peek/Cargo.toml`, in the checkout).
+// Takes over the primary display for a few seconds a scheme: the demo page full screen, then Koma driven by
+// tools/peek. <left> <top>: the primary display's top left in Koma's window, in pixels (0 0 unless a display sits
+// left of or above it).
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
 const path = require('path');
@@ -9,7 +10,6 @@ const { komaCheckout } = require('../lib.cjs');
 
 const koma = komaCheckout(process.argv[2]);
 const [left, top] = [process.argv[3], process.argv[4]].map(n => Number(n ?? 0));
-const bin = name => path.join(koma, 'target/debug', name);
 const out = path.join(__dirname, 'inputs');
 
 async function capture(scheme) {
@@ -30,8 +30,8 @@ async function capture(scheme) {
     const at = (...points) => points.map((p, i) => Math.round((i % 2 ? top / scale + y + p : left / scale + x + p) * scale)).join(',');
     // A shot is cut in screen pixels, which start at the primary display.
     const shot = name => `shot:${path.join(out, `${name}-${scheme}.png`)}@${Math.round(x * scale)},${Math.round(y * scale)},${1600 * scale},${1000 * scale}`;
-    execFileSync(bin('peek.exe'), [
-      `run:${bin('Koma.exe')}`, 'wait:2500',
+    execFileSync(path.join(koma, 'target/debug/peek.exe'), [
+      `run:${path.join(koma, 'dist-windows/Koma.exe')}`, 'wait:2500',
       `drag:${at(110, 100, 1170, 760)}`, 'wait:400', shot('select'),
       'key:a', `drag:${at(806, 584, 742, 522)}`,
       'key:e', `drag:${at(150, 370, 582, 418)}`,
