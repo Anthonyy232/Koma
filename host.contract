@@ -2,27 +2,26 @@
 
 shape Host
   os: enum<"windows", "macos", "linux">
-  // The global shortcut that starts a capture, and its key cap: Exact's `formatShortcut` has no PrintScreen.
+  // The global shortcut that starts a capture.
   capture: string
-  captureCap: string
   // Told when the system keeps the capture key for itself.
   captureKept: string
   // Redo's chords; the first is shown.
   redoKeys: string
 
 // `platform` is `exactPage().platform`; any other host gets Windows' ways.
-fn hostOf(platform: string): Host = platform == "macos" ? mac() : platform == "linux" ? linux() : windows()
+// A Mac has no PrtSc; ⇧⌘2 sits beside its own ⇧⌘3 to 5.
+fn hostOf(platform: string): Host = platform == "macos" ? mac("Meta+Shift+2") : platform == "linux" ? linux("PrintScreen") : windows("PrintScreen")
 // Windows holds PrtSc for its Snipping Tool until its setting is off.
-fn windows(): Host = Host(os="windows", capture="PrintScreen", captureCap="PrtSc",
-  captureKept="Windows is keeping PrtSc for itself. In Settings, under Accessibility, Keyboard, turn off “Use the Print screen key to open screen capture”.",
+fn windows(capture: string): Host = Host(os="windows", capture=capture,
+  captureKept=`Windows is keeping ${formatShortcut(capture)} for itself. In Settings, under Accessibility, Keyboard, turn off “Use the Print screen key to open screen capture”.`,
   redoKeys="Mod+Shift+Z Mod+Y")
-// A Mac has no PrtSc; ⇧⌘2 sits beside its own ⇧⌘3 to 5. Exact answers `reserved` to any refusal but "already taken",
-// so there is no one setting to name. ⌘Y is not Redo there.
-fn mac(): Host = Host(os="macos", capture="Meta+Shift+2", captureCap="⇧⌘2",
-  captureKept="macOS won’t let Koma use ⇧⌘2.",
+// Exact answers `reserved` to any refusal but "already taken", so there is no one setting to name. ⌘Y is not Redo there.
+fn mac(capture: string): Host = Host(os="macos", capture=capture,
+  captureKept=`macOS won’t let Koma use ${formatShortcut(capture)}.`,
   redoKeys="Mod+Shift+Z")
-fn linux(): Host = Host(os="linux", capture="PrintScreen", captureCap="PrtSc",
-  captureKept="The system is keeping PrtSc for itself.",
+fn linux(capture: string): Host = Host(os="linux", capture=capture,
+  captureKept=`The system is keeping ${formatShortcut(capture)} for itself.`,
   redoKeys="Mod+Shift+Z Mod+Y")
 
 // As each host names its own:
