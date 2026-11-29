@@ -5,6 +5,7 @@ use getPointerPosition, PointerPosition, getScreenDetails, ScreenDetails from "@
 use captureScreens, ScreenCaptures, ScreenCapture from "@exact/screen-capture"
 // Links the package; the data source writes the clipboard with it.
 use ClipboardItem from "@exact/clipboard"
+use hostOf, named from "./host.contract"
 use mag, clamp, snap, edge, zone, press, resizeCursor, handleX, handleY from "./selection.contract"
 use Toolbar, Kind, mover, red, medium, barWidth, barHeight from "./toolbar.contract"
 
@@ -23,6 +24,7 @@ shape Page
   persisted: bool
   // How many times the window has come back.
   restores: number
+  platform: string
 
 shape Point
   x: number
@@ -47,9 +49,6 @@ fn textSize(size: number): number = size * 4 + 8
 // Stills and the picture, until `forget`.
 fn folder(): string = "app:/tmp/freeze"
 fn picturePath(): string = `${folder()}/picture.png`
-// As Windows names its own: `Screenshot 2026-11-11 142307.png`.
-fn named(at: number, offset: number): string = `Screenshot ${formatDate(at, offset, "iso")} ${clock(floor(at / 1000) + offset * 60)}.png`
-fn clock(second: number): string = `${1000000 + floor(second / 3600) % 24 * 10000 + floor(second / 60) % 60 * 100 + second % 60}`.slice(1)
 
 style Label
   padding="2px 6px"
@@ -65,7 +64,7 @@ component Koma
   resource viewport = exactViewport() as shape Viewport
   resource page = exactPage() as shape Page
   resource time = exactTime() as shape Time
-  resource hotkey = globalShortcut(id="capture", keys="PrintScreen") as shape GlobalShortcut else empty(id="capture", keys="", registered=false)
+  resource hotkey = globalShortcut(id="capture", keys=host.capture) as shape GlobalShortcut else empty(id="capture", keys="", registered=false)
   resource login = loginItemStatus() as shape LoginItemStatus else empty(available=false, state="unknown")
   // Answered again whenever a display comes, goes, moves or changes scale.
   resource displays = getScreenDetails() as shape ScreenDetails
@@ -112,6 +111,7 @@ component Koma
   state words = ""
   state leaving: enum<"nowhere", "copy", "save"> = "nowhere"
 
+  derive host = hostOf(page.platform)
   // Read from the window, so any way it goes (the bar, Alt+F4) ends the capture.
   derive live = turn == page.restores and not page.persisted and page.visibilityState == "visible"
   derive stills = match frozen { case some(desktop) => desktop.captures, case none => [] }
@@ -302,7 +302,7 @@ component Koma
     if leaving == "copy"
       send copied = copy(picturePath())
     else
-      send saved = save(picturePath(), `screenshots:/${named(time.epochAtZero + performanceNow(), time.utcOffset)}`)
+      send saved = save(picturePath(), `screenshots:/${named(time.epochAtZero + performanceNow(), time.utcOffset, host)}`)
   action cancel
     if writing
       writing = false
@@ -352,7 +352,7 @@ component Koma
           if leaving != "nowhere" and (failed(pictured) or failed(copied) or failed(saved))
             text (leaving == "save" ? "Couldn’t save the picture." : "Couldn’t copy the picture.") class=Label role="status"
           if current(hotkey) and not hotkey.registered
-            text (reserved ? "Windows is keeping PrtSc for itself. In Settings, under Accessibility, Keyboard, turn off “Use the Print screen key to open screen capture”." : "Another app is using PrtSc.") class=Label role="status"
+            text (reserved ? "Windows is keeping PrtSc for itself. In Settings, under Accessibility, Keyboard, turn off “Use the Print screen key to open screen capture”." : `Another app is using ${host.captureCap}.`) class=Label role="status"
 
       // The status icon and its menu, which Exact ends with Exit.
       button id="status" -exact-menu="status" popovertarget="app"
