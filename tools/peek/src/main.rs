@@ -2,10 +2,20 @@
 //!
 //!   peek run:dist-windows/Koma.exe wait:1500 drag:300,300,900,700 shot:out.png key:escape kill
 //!
+//!   run:<exe>[,<arg>...]   launch; a second run hands over to the first and ends
+//!   wait:<ms>
+//!   move:x,y  click:x,y  drag:x,y,x2,y2
+//!   key:<chord>            ctrl, shift, escape, enter, printscreen or one letter or digit, joined by +
+//!   text:<text>
+//!   global:<chord>         a key chord sent to whatever has the keyboard
+//!   shot:<path>[@x,y,w,h]  the desktop, or a crop of it, as a PNG
+//!   clip:<path>            the clipboard's PNG
+//!   exit                   wait for Koma to end and print its exit code
+//!   kill
+//!
 //! Steps run in order. Input goes only to Koma: keys while its window has the keyboard, the
 //! pointer only onto its window, at physical pixels from that window's top left. A `shot` crop
-//! is in the desktop's pixels. `global` is the exception: a chord for Koma's global shortcut,
-//! sent to whatever has the keyboard.
+//! is in the desktop's pixels. `global` is the exception. A refused step stops Koma and exits 2.
 
 use std::{fs::File, io::BufWriter, process::Child, thread::sleep, time::Duration};
 use windows_sys::Win32::{
@@ -15,9 +25,10 @@ use windows_sys::Win32::{
         GetDC, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, CAPTUREBLT, DIB_RGB_COLORS,
         SRCCOPY,
     },
-    System::DataExchange::{CloseClipboard, GetClipboardData, OpenClipboard},
+    System::DataExchange::{
+        CloseClipboard, GetClipboardData, OpenClipboard, RegisterClipboardFormatW,
+    },
     System::Memory::{GlobalLock, GlobalSize, GlobalUnlock},
-    System::Ole::CF_DIB,
     System::Threading::{
         OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
     },
@@ -76,16 +87,28 @@ fn main() {
                     capture(rect),
                 );
             }
-            "clip" => clipboard_image(rest),
-            "exit" => {
-                let code = child.as_mut().unwrap().wait().expect("exit").code();
-                println!("exit: {code:?}");
+            "clip" => {
+                if let Err(why) = clipboard_png(rest) {
+                    refuse(child.as_mut(), &format!("clip: {why}"));
+                }
             }
-            "kill" => stop(child.as_mut().unwrap()),
+            "exit" | "kill" => {
+                let Some(running) = child.as_mut() else {
+                    refuse(None, &format!("{verb}: no `run` before it"));
+                };
+                if verb == "kill" {
+                    stop(running);
+                } else {
+                    println!("exit: {:?}", running.wait().expect("exit").code());
+                }
+            }
             "global" => chord(rest),
             "key" | "text" => {
                 if !is_koma(unsafe { GetForegroundWindow() }) {
-                    refuse(child.as_mut(), "Koma does not have the keyboard");
+                    refuse(
+                        child.as_mut(),
+                        "Koma does not have the keyboard; no input sent",
+                    );
                 }
                 if verb == "key" {
                     chord(rest);
@@ -105,7 +128,10 @@ fn main() {
                     point
                 };
                 if !is_koma(unsafe { WindowFromPoint(on_screen(n[0], n[1])) }) {
-                    refuse(child.as_mut(), "that point is not on Koma's window");
+                    refuse(
+                        child.as_mut(),
+                        "that point is not on Koma's window; no input sent",
+                    );
                 }
                 let at = |x: i32, y: i32, flags: u32| {
                     let point = on_screen(x, y);
@@ -131,7 +157,7 @@ fn main() {
                     at(n[end], n[end + 1], MOUSEEVENTF_LEFTUP);
                 }
             }
-            _ => panic!("unknown step `{step}`"),
+            _ => refuse(child.as_mut(), &format!("unknown step `{step}`")),
         }
     }
 }
@@ -149,9 +175,9 @@ fn numbers(text: &str) -> Vec<i32> {
         .collect()
 }
 
-/// Stop Koma and give up, rather than send input anywhere else.
+/// Stop Koma and give up: never send input anywhere else or pass a failed check.
 fn refuse(child: Option<&mut Child>, why: &str) -> ! {
-    eprintln!("peek: {why}; no input sent");
+    eprintln!("peek: {why}");
     if let Some(child) = child {
         stop(child);
     }
@@ -265,35 +291,26 @@ fn save(path: &str, width: usize, height: usize, bgra: Vec<u8>) {
     println!("shot: {path} {width}x{height}");
 }
 
-/// The clipboard's bitmap (`CF_DIB`), written as a PNG.
-fn clipboard_image(path: &str) {
-    unsafe {
-        OpenClipboard(0 as HWND);
-        let handle = GetClipboardData(u32::from(CF_DIB));
-        if handle.is_null() {
-            CloseClipboard();
-            println!("clip: no image on the clipboard");
-            return;
+/// The clipboard's registered `PNG` format, which Exact offers first.
+fn clipboard_png(path: &str) -> Result<(), &'static str> {
+    let name: Vec<u16> = "PNG".encode_utf16().chain(Some(0)).collect();
+    let png = unsafe {
+        if OpenClipboard(std::ptr::null_mut()) == 0 {
+            return Err("the clipboard is busy");
         }
-        let bytes = std::slice::from_raw_parts(GlobalLock(handle).cast::<u8>(), GlobalSize(handle));
-        let header = i32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
-        let width = i32::from_le_bytes(bytes[4..8].try_into().unwrap());
-        let height = i32::from_le_bytes(bytes[8..12].try_into().unwrap());
-        let bits = u16::from_le_bytes(bytes[14..16].try_into().unwrap());
-        // `BI_BITFIELDS` puts three colour masks between the header and the pixels.
-        let masks = if bytes[16] == 3 { 12 } else { 0 };
-        assert_eq!(bits, 32, "clip: expected a 32-bit bitmap");
-        let rows = height.unsigned_abs() as usize;
-        let stride = width as usize * 4;
-        let mut bgra = Vec::with_capacity(stride * rows);
-        for row in 0..rows {
-            let source = if height > 0 { rows - 1 - row } else { row };
-            bgra.extend_from_slice(&bytes[header + masks + source * stride..][..stride]);
-        }
-        GlobalUnlock(handle);
+        let handle = GetClipboardData(RegisterClipboardFormatW(name.as_ptr()));
+        let data = GlobalLock(handle).cast::<u8>();
+        let png = (!data.is_null()).then(|| {
+            let bytes = std::slice::from_raw_parts(data, GlobalSize(handle)).to_vec();
+            GlobalUnlock(handle);
+            bytes
+        });
         CloseClipboard();
-        save(path, width as usize, rows, bgra);
-    }
+        png.ok_or("no PNG on the clipboard")?
+    };
+    std::fs::write(path, &png).expect(path);
+    println!("clip: {path} {} bytes", png.len());
+    Ok(())
 }
 
 /// A rectangle of the virtual desktop, in physical pixels.
