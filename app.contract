@@ -64,8 +64,8 @@ component Koma
   resource viewport = exactViewport() as shape Viewport
   resource page = exactPage() as shape Page
   resource time = exactTime() as shape Time
-  resource hotkey = globalShortcut(id="capture", keys=host.capture) as shape GlobalShortcut else empty(id="capture", keys="", registered=false)
-  resource login = loginItemStatus() as shape LoginItemStatus else empty(available=false, state="unknown")
+  resource hotkey = globalShortcut(id="capture", keys=host.capture) as shape GlobalShortcut else empty()
+  resource login = loginItemStatus() as shape LoginItemStatus else empty(state="unknown")
   // Answered again whenever a display comes, goes, moves or changes scale.
   resource displays = getScreenDetails() as shape ScreenDetails
   mutation frozen as shape ScreenCaptures then open
@@ -115,13 +115,14 @@ component Koma
   // Read from the window, so any way it goes (the bar, Alt+F4) ends the capture.
   derive live = turn == page.restores and not page.persisted and page.visibilityState == "visible"
   derive stills = match frozen { case some(desktop) => desktop.captures, case none => [] }
+  // One scale for every still: so on Windows; a Mac's displays each have their own.
   derive scale = match first(stills) { case some(still) => stillScale(still), case none => 1 }
   derive frozenLayout = stills.map(s => layout(s.screen.left, s.screen.top, s.screen.width, s.screen.height, s.screen.devicePixelRatio))
   derive nowLayout = displays.screens.map(d => layout(d.left, d.top, d.width, d.height, d.devicePixelRatio))
   derive outdated = nowLayout.length != frozenLayout.length or frozenLayout.map(l => nowLayout.includes(l)).includes(false)
   derive written = words == "" ? [] : [Mark(tool="text", color=color, size=textSize(size), x0=tx, y0=ty, x1=tx, y1=ty, path=[], text=words)]
   // Windows holds PrtSc for its Snipping Tool until its setting is off.
-  derive reserved = match hotkey.reason { case some(why) => why == "reserved", case none => false }
+  derive reserved = hotkey.reason == some("reserved")
   derive shown = chosen or drag == "select"
   derive marked = marks.length > 0
   derive busy = drag == "select" or drag == "move" or drag == "resize"
