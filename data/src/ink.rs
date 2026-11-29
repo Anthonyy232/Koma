@@ -33,7 +33,10 @@ impl Screen {
             let Some(at) = origin(still, scale) else {
                 continue;
             };
-            let name = still.path.trim_start_matches("app:/tmp/");
+            let name = still
+                .path
+                .strip_prefix("app:/tmp/")
+                .ok_or_else(|| io::Error::other(format!("{} is not in app:/tmp", still.path)))?;
             let mut reader = png::Decoder::new(io::BufReader::new(File::open(scratch.join(name))?))
                 .read_info()?;
             let mut pixels = vec![0; reader.output_buffer_size().unwrap_or_default()];
@@ -60,7 +63,7 @@ impl Screen {
         };
         let width = far(|still, (x, _)| x + still.width as usize);
         let height = far(|still, (_, y)| y + still.height as usize);
-        let cell = (CELL * scale).round().max(1.0) as usize;
+        let cell = (CELL * scale).round() as usize;
         let columns = width.div_ceil(cell);
         Screen {
             sums: vec![[0; 4]; columns * height.div_ceil(cell)],
@@ -113,7 +116,7 @@ impl Screen {
 
 /// Where `still`'s top left is on the desktop, in pixels; none if [`desktop`] draws it nowhere.
 fn origin(still: &ScreenCapture, scale: f64) -> Option<(usize, usize)> {
-    let pixel = |points: f64| (points * scale).round().max(0.0) as usize;
+    let pixel = |points: f64| (points * scale).round() as usize;
     let rect = still.screen.client_rect.as_ref()?;
     Some((pixel(rect.x), pixel(rect.y)))
 }
@@ -180,10 +183,9 @@ pub fn paint(ctx: &Context2d, marks: &[Mark], left: f64, top: f64, screen: Optio
 }
 
 /// Through `points`, curving between segment midpoints.
+/// Never empty: a pen mark starts at its press.
 fn pen(ctx: &Context2d, points: &[Point]) {
-    let (Some(first), Some(last)) = (points.first(), points.last()) else {
-        return;
-    };
+    let (first, last) = (&points[0], &points[points.len() - 1]);
     ctx.move_to(first.x, first.y);
     // A dot, for a press that never moved.
     ctx.line_to(first.x, first.y);

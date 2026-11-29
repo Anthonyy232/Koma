@@ -166,12 +166,11 @@ mod tests {
     use super::*;
     use crate::shapes::DOMRect;
     use exact_runner::exact_canvas::list::{self, Op};
-    use std::fs;
+    use std::{fs, path::Path};
 
-    #[test]
-    fn pixelation_reads_a_capture_once_and_never_shows_an_earlier_one() {
-        let scratch = std::env::temp_dir().join(format!("koma-{}", std::process::id()));
-        fs::create_dir_all(&scratch).unwrap();
+    /// A 12 px black still at `path`, its file `black.png` in `scratch`.
+    fn black(scratch: &Path, path: &str) -> ScreenCapture {
+        fs::create_dir_all(scratch).unwrap();
         let mut encoder =
             png::Encoder::new(fs::File::create(scratch.join("black.png")).unwrap(), 12, 12);
         encoder.set_color(png::ColorType::Rgba);
@@ -180,7 +179,7 @@ mod tests {
         writer.write_image_data(&[0; 12 * 12 * 4]).unwrap();
         writer.finish().unwrap();
         let mut black = ScreenCapture {
-            path: "app:/tmp/black.png".into(),
+            path: path.into(),
             width: 12.0,
             height: 12.0,
             ..Default::default()
@@ -190,6 +189,13 @@ mod tests {
             height: 12.0,
             ..Default::default()
         });
+        black
+    }
+
+    #[test]
+    fn pixelation_reads_a_capture_once_and_never_shows_an_earlier_one() {
+        let scratch = std::env::temp_dir().join(format!("koma-{}", std::process::id()));
+        let black = black(&scratch, "app:/tmp/black.png");
         let other = [ScreenCapture {
             path: "app:/tmp/other.png".into(),
             ..black.clone()
@@ -204,6 +210,15 @@ mod tests {
         // Files gone: only what was read can answer.
         assert!(koma.screen(&black, 1.0).is_ok());
         assert!(koma.screen(&other, 1.0).is_err());
+    }
+
+    #[test]
+    fn a_still_outside_app_tmp_is_not_read() {
+        let scratch = std::env::temp_dir().join(format!("koma-outside-{}", std::process::id()));
+        // Its name alone would find a file in the scratch folder.
+        let read = Screen::read(&[black(&scratch, "black.png")], &scratch, 1.0);
+        fs::remove_dir_all(&scratch).unwrap();
+        assert!(read.is_err());
     }
 
     #[test]
