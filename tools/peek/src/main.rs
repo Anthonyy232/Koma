@@ -2,7 +2,7 @@
 //!
 //!   peek run:dist-windows/Koma.exe wait:1500 drag:300,300,900,700 shot:out.png key:escape kill
 //!
-//!   run:<exe>[,<arg>...]   launch; a second run hands over to the first and ends
+//!   run:<exe>[,<arg>...]   launch; while Koma runs, hands over to it and ends
 //!   wait:<ms>
 //!   move:x,y  click:x,y  drag:x,y,x2,y2
 //!   key:<chord>            ctrl, shift, escape, enter, printscreen or one letter or digit, joined by +
@@ -64,12 +64,17 @@ fn perform(verb: &str, rest: &str, child: &mut Option<Child>) -> Result<(), Stri
         "run" => {
             let mut parts = rest.split(',');
             let exe = parts.next().unwrap();
+            // Not by the handle alone: Koma may have ended by itself.
+            let running = match child {
+                Some(koma) => koma.try_wait().map_err(|why| why.to_string())?.is_none(),
+                None => false,
+            };
             let mut launch = std::process::Command::new(exe)
                 .args(parts)
                 .spawn()
                 .map_err(|why| format!("`{exe}`: {why}"))?;
             // Koma is one process: a launch while it runs hands over to it and ends.
-            if child.is_some() {
+            if running {
                 launch.wait().map_err(|why| why.to_string())?;
             } else {
                 *child = Some(launch);
@@ -117,11 +122,11 @@ fn perform(verb: &str, rest: &str, child: &mut Option<Child>) -> Result<(), Stri
         }
         "clip" => clipboard_png(rest)?,
         "exit" | "kill" => {
-            let Some(running) = child.as_mut() else {
+            let Some(mut running) = child.take() else {
                 return Err("no `run` before it".into());
             };
             if verb == "kill" {
-                stop(running);
+                stop(&mut running);
             } else {
                 println!(
                     "exit: {:?}",
