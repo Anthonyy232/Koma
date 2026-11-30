@@ -1,5 +1,5 @@
 diff --git a/contract/cli/src/manifest.rs b/contract/cli/src/manifest.rs
-index 545d7113..47fbc477 100644
+index 244bfa5e..524aefb7 100644
 --- a/contract/cli/src/manifest.rs
 +++ b/contract/cli/src/manifest.rs
 @@ -264,7 +264,7 @@ impl Manifest {
@@ -45,24 +45,25 @@ index 4d676a26..01fb5ca5 100644
          let backdrop = DWMSBT_MAINWINDOW;
          optional_backdrop(
 diff --git a/host/windows/src/appearance.rs b/host/windows/src/appearance.rs
-index 985fb842..f85cffe8 100644
+index e927b3a5..c377c2c6 100644
 --- a/host/windows/src/appearance.rs
 +++ b/host/windows/src/appearance.rs
-@@ -22,9 +22,10 @@ use windows_sys::Win32::{
+@@ -22,10 +22,10 @@ use windows_sys::Win32::{
          Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW},
          Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
          WindowsAndMessaging::{
--            PostMessageW, SystemParametersInfoW, PBT_APMRESUMEAUTOMATIC, SPI_GETHIGHCONTRAST,
--            SPI_GETSCREENREADER, WM_NCDESTROY, WM_NULL, WM_POWERBROADCAST, WM_SETTINGCHANGE,
--            WM_SYSCOLORCHANGE, WM_THEMECHANGED, WM_TIMECHANGE,
+-            PostMessageW, SystemParametersInfoW, PBT_APMRESUMEAUTOMATIC,
+-            SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST, SPI_GETSCREENREADER, WM_NCDESTROY,
+-            WM_NULL, WM_POWERBROADCAST, WM_SETTINGCHANGE, WM_SYSCOLORCHANGE, WM_THEMECHANGED,
+-            WM_TIMECHANGE,
 +            GetWindowLongW, PostMessageW, SystemParametersInfoW, GWL_EXSTYLE,
-+            PBT_APMRESUMEAUTOMATIC, SPI_GETHIGHCONTRAST, SPI_GETSCREENREADER, WM_DISPLAYCHANGE,
-+            WM_NCDESTROY, WM_NULL, WM_POWERBROADCAST, WM_SETTINGCHANGE, WM_SYSCOLORCHANGE,
-+            WM_THEMECHANGED, WM_TIMECHANGE, WS_EX_TOPMOST,
++            PBT_APMRESUMEAUTOMATIC, SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST,
++            SPI_GETSCREENREADER, WM_DISPLAYCHANGE, WM_NCDESTROY, WM_NULL, WM_POWERBROADCAST,
++            WM_SETTINGCHANGE, WM_SYSCOLORCHANGE, WM_THEMECHANGED, WM_TIMECHANGE, WS_EX_TOPMOST,
          },
      },
  };
-@@ -159,6 +160,11 @@ unsafe extern "system" fn changed(
+@@ -177,6 +177,11 @@ unsafe extern "system" fn changed(
              // https://learn.microsoft.com/windows/win32/sysinfo/wm-timechange
              // https://learn.microsoft.com/windows/win32/power/pbt-apmresumeautomatic
              PostMessageW(window, WM_NULL, 0, 0);
@@ -75,7 +76,7 @@ index 985fb842..f85cffe8 100644
          DefSubclassProc(window, message, wparam, lparam)
      }
 diff --git a/host/windows/src/lib.rs b/host/windows/src/lib.rs
-index 0c7a0b91..148a9d34 100644
+index 01e70f84..08f143a0 100644
 --- a/host/windows/src/lib.rs
 +++ b/host/windows/src/lib.rs
 @@ -91,6 +91,11 @@ pub struct Window {
@@ -228,7 +229,7 @@ index 0b59797a..9c62e7a4 100644
          }
          let Some((bounds, _)) = monitor(hwnd) else {
 diff --git a/host/windows/src/window.rs b/host/windows/src/window.rs
-index f70a7926..b5994a89 100644
+index a8587878..1c9acdd1 100644
 --- a/host/windows/src/window.rs
 +++ b/host/windows/src/window.rs
 @@ -43,6 +43,7 @@ struct App<D: DataSource> {
@@ -239,7 +240,7 @@ index f70a7926..b5994a89 100644
      config: Config,
      painter: PainterBoot,
      window: Option<Rc<Window>>,
-@@ -311,6 +312,7 @@ pub(super) fn run<D: DataSource + Default + 'static, const DEVELOPMENT: bool>(
+@@ -312,6 +313,7 @@ pub(super) fn run<D: DataSource + Default + 'static, const DEVELOPMENT: bool>(
          name: name.to_owned(),
          title: WindowTitle::default(),
          min_size: (opening.min_width, opening.min_height),
@@ -247,7 +248,7 @@ index f70a7926..b5994a89 100644
          config,
          painter,
          window: None,
-@@ -470,7 +472,7 @@ impl<D: DataSource + Default + 'static> App<D> {
+@@ -471,7 +473,7 @@ impl<D: DataSource + Default + 'static> App<D> {
              if let Some(window) = &self.window {
                  // Winit has applied its DPI size by the next redraw. It preserves
                  // logical size even when that puts content below the desktop.
@@ -256,7 +257,7 @@ index f70a7926..b5994a89 100644
                      self.resized();
                  }
              }
-@@ -924,8 +926,19 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
+@@ -925,8 +927,19 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
              return;
          }
          boot_phase("resumed");
@@ -277,7 +278,7 @@ index f70a7926..b5994a89 100644
                  .with_no_redirection_bitmap(self.direct)
                  .with_visible(false)
                  .with_drag_and_drop(false)
-@@ -936,9 +949,7 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
+@@ -937,9 +950,7 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
                      (self.frame_limit.is_some()
                          && std::env::var_os("EXACT_AGENT_WINDOW_FULLSCREEN").is_some())
                      .then_some(Fullscreen::Borderless(None)),
@@ -288,7 +289,7 @@ index f70a7926..b5994a89 100644
          ) {
              Ok(value) => Rc::new(value),
              Err(e) => {
-@@ -947,7 +958,11 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
+@@ -948,7 +959,11 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
              }
          };
          boot_phase("window-created");
@@ -301,7 +302,7 @@ index f70a7926..b5994a89 100644
          self.accessibility = Some(crate::accessibility::Access::new(
              events,
              &window,
-@@ -1189,7 +1204,15 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
+@@ -1190,7 +1205,15 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
          ) {
              self.observe_monitor();
          }
@@ -354,7 +355,7 @@ index 7dd9db2e..b8162b24 100644
          window: None,
          surface: None,
 diff --git a/scripts/app.schema.json b/scripts/app.schema.json
-index abf3c1d1..2e62d03e 100644
+index 5892f33e..e847a5b0 100644
 --- a/scripts/app.schema.json
 +++ b/scripts/app.schema.json
 @@ -1065,7 +1065,8 @@
