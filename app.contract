@@ -46,6 +46,7 @@ fn stillScale(still: ScreenCapture): number = match still.screen.clientRect { ca
 // To tell whether the displays changed since the freeze.
 fn layout(left: number, top: number, width: number, height: number, ratio: number): string = `${left},${top} ${width}x${height} @${ratio}`
 fn textSize(size: number): number = size * 4 + 8
+fn textLine(): number = 1.3
 // The least the bar keeps from the display's edges, and its gap to the selection.
 fn barMargin(): number = 8
 fn barGap(): number = 12
@@ -359,9 +360,9 @@ component Koma
         if writing
           // Taller than the type so descenders show; raised by its half-leading to sit where the canvas draws it.
           input id="words" testId="words" value=words input=typed submit=write aria-label="Text"
-            position="absolute" left=tx top=(ty - textSize(size) * 0.15) width=max(40, x + w - tx) height=(textSize(size) * 1.3) padding=0
+            position="absolute" left=tx top=(ty - textSize(size) * (textLine() - 1) / 2) width=max(40, x + w - tx) height=(textSize(size) * textLine()) padding=0
             border="none" outline="none" background-color="transparent" color=color caret-color=color
-            font-size=textSize(size) font-weight=600 line-height=1.3
+            font-size=textSize(size) font-weight=600 line-height=textLine()
 
         // A spacer that doesn't fit shrinks, so the bar stops at the margin.
         row position="absolute" left=(roomX + barMargin()) width=(roomW - barMargin() * 2) top=barY pointer-events="none"
