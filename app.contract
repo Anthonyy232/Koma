@@ -195,7 +195,8 @@ component Koma
     change(finish)
 
   // No picture of the desktop left on disk, however the window went.
-  task tidy when turn >= 0 and page.persisted key=turn
+  // Keyed on nothing `open` writes: it runs while the window is still put away.
+  task tidy when page.persisted key=page.restores
     change(forget)
   action forget
     send forgotten = forget(folder())
