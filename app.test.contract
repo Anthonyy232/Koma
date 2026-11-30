@@ -214,6 +214,30 @@ test "a tool change or Copy puts the typed text down first"
   tap "Copy"
   expect state marks.1.text == "Yo"
 
+test "Undo and Redo put the typed text down first"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Text"
+  tap "stage" drag 0 0 from 100 100
+  type "words" "Hi"
+  tap "Undo"
+  expect state marks == []
+  expect state undone.0.text == "Hi"
+  tap "Line"
+  tap "stage" drag 50 20 from 100 100
+  tap "Text"
+  tap "stage" drag 0 0 from 100 130
+  type "words" "Hi"
+  tap "Undo"
+  expect state writing == false
+  expect state marks.0.tool == "line"
+  expect state undone.0.text == "Hi"
+  tap "stage" drag 0 0 from 100 130
+  tap "Redo"
+  expect state writing == false
+  expect state marks.1.text == "Hi"
+
 test "Copy delivers a picture"
   clock +1
   clock data

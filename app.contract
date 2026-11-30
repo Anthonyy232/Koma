@@ -128,9 +128,12 @@ component Koma
   derive nowLayout = displays.screens.map(d => layout(d.left, d.top, d.width, d.height, d.devicePixelRatio))
   derive outdated = nowLayout.length != frozenLayout.length or frozenLayout.map(l => nowLayout.includes(l)).includes(false)
   derive written = words == "" ? [] : [Mark(tool="text", color=color, size=textSize(size), x0=tx, y0=ty, x1=tx, y1=ty, path=[], text=words)]
+  // With the typed text put down: the marks, and what Redo has left.
+  derive placed = marks.concat(written)
+  derive ahead = written.length > 0 ? [] : undone
   derive reserved = hotkey.reason == some("reserved")
   derive shown = chosen or drag == "select"
-  derive marked = marks.length > 0
+  derive marked = placed.length > 0
   derive busy = drag == "select" or drag == "move" or drag == "resize"
   // The pointer's display, for the bar and messages: never across a seam. The window until known.
   derive room = match pointer { case some(at) => at.screen.clientRect, case none => none }
@@ -294,17 +297,17 @@ component Koma
     size = value
   action typed(value: string)
     words = value
-  action write
-    marks = marks.concat(written)
-    undone = written.length > 0 ? [] : undone
+  action put(done: Mark[], taken: Mark[])
+    marks = done
+    undone = taken
     writing = false
     words = ""
+  action write
+    put(placed, ahead)
   action undo
-    undone = undone.concat(marks.slice(-1))
-    marks = marks.slice(0, -1)
+    put(placed.slice(0, -1), ahead.concat(placed.slice(-1)))
   action redo
-    marks = marks.concat(undone.slice(-1))
-    undone = undone.slice(0, -1)
+    put(placed.concat(ahead.slice(-1)), ahead.slice(0, -1))
 
   // A PNG of the selection's canvas (desktop under marks), or with no selection the desktop's.
   action leave(how: enum<"copy", "save">)
@@ -364,7 +367,7 @@ component Koma
         row position="absolute" left=(roomX + barMargin()) width=(roomW - barMargin() * 2) top=barY pointer-events="none"
           box width=max(0, barLean)
           Toolbar(away=busy, tool=tool, color=color, size=size, writing=writing,
-            undoable=marked, redoable=(undone.length > 0), redoKeys=host.redoKeys,
+            undoable=marked, redoable=(ahead.length > 0), redoKeys=host.redoKeys,
             pickTool=pickTool, pickColor=pickColor, pickSize=pickSize, undo=undo, redo=redo, cancel=cancel, leave=leave)
           box width=max(0, -barLean)
 
