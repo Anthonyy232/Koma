@@ -74,6 +74,19 @@ test "the bar stays on the pointer's display, centred on it until an area is sel
   tap "stage" drag 200 100 from 1200 300
   expect layout "bar" right == 1232
 
+test "the bar stays on the pointer's display when the selection reaches past it or is on another"
+  prefer extension window-management.getPointerPosition={"screenX": 400, "screenY": 100, "clientX": 400, "clientY": 100, "screen": {"left": 0, "top": 0, "width": 1440, "height": 600, "availLeft": 0, "availTop": 0, "availWidth": 1440, "availHeight": 600, "devicePixelRatio": 2, "isPrimary": true, "isInternal": true, "label": "Short display", "clientRect": {"x": 0, "y": 0, "width": 1440, "height": 600}}}
+  clock +1
+  clock data
+  tap "stage" drag 200 -690 from 100 700
+  expect state y == 10
+  expect state barY == 548
+  tap "stage" drag 200 100 from 600 700
+  expect state barY == 548
+  prefer extension window-management.getPointerPosition={"screenX": 400, "screenY": 400, "clientX": 400, "clientY": 400, "screen": {"left": 0, "top": 300, "width": 1440, "height": 600, "availLeft": 0, "availTop": 300, "availWidth": 1440, "availHeight": 600, "devicePixelRatio": 2, "isPrimary": true, "isInternal": true, "label": "Short display", "clientRect": {"x": 0, "y": 300, "width": 1440, "height": 600}}}
+  tap "stage" drag 200 100 from 600 60
+  expect state barY == 308
+
 test "a press beside the bar reaches the stage"
   clock +1
   clock data

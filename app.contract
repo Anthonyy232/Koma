@@ -144,8 +144,11 @@ component Koma
   derive roomH = match room { case some(r) => r.height, case none => viewport.height }
   // Width of the spacer that centres the bar under the selection, to its left if positive, else its right.
   derive barLean = chosen ? 2 * (x + w / 2 - roomX - roomW / 2) : 0
-  // Under the selection, else over it, else inside it; with no selection, at the foot of the display.
-  derive barY = not chosen ? roomY + roomH - barHeight() - 64 : y + h + barGap() + barHeight() <= roomY + roomH - barMargin() ? y + h + barGap() : y - barGap() - barHeight() >= roomY + barMargin() ? y - barGap() - barHeight() : y + h - barGap() - barHeight()
+  // The highest and lowest the bar's top may be.
+  derive barTop = roomY + barMargin()
+  derive barFoot = roomY + roomH - barMargin() - barHeight()
+  // Under the selection, else over it, else inside it, and on the display wherever the selection is; with no selection, at the foot of the display.
+  derive barY = not chosen ? roomY + roomH - barHeight() - 64 : clamp(y + h + barGap() <= barFoot ? y + h + barGap() : y - barGap() - barHeight() >= barTop ? y - barGap() - barHeight() : y + h - barGap() - barHeight(), barTop, barFoot)
   derive aim = press(zone(hx, hy, x, y, w, h), chosen, tool, marked, writing)
   derive cursor = aim == "resize" ? resizeCursor(edge(hx, x, x + w), edge(hy, y, y + h)) : aim == "move" ? "move" : aim == "write" ? "text" : aim == "nothing" ? "default" : "crosshair"
   // The size label sits over the selection, or inside it where the screen or the bar leaves no room.
