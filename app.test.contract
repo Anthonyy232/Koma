@@ -49,22 +49,37 @@ test "the selection moves, and stays on the desktop"
   expect state y == 80
   expect state w == 200
 
-test "the bar sits centred under the selection, over it near the display's foot, else inside it, and stays on the display, and the size label goes inside when the display's top or the bar leaves no room"
+test "the bar sits centred under the selection, over it near the display's foot, else inside it, and the size label goes inside when the display's top or the bar leaves no room"
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
-  expect state barX == 8
   expect state barY == 172
   expect state labelOver == true
   tap "stage" drag 200 100 from 1200 780
   expect state x == 1200
-  expect state barX == 582
   expect state barY == 724
   expect state labelOver == false
   tap "stage" drag 200 860 from 600 20
-  expect state barX == 275
+  expect layout "bar" centerX == 700
   expect state barY == 824
   expect state labelOver == false
+
+test "the bar stays on the pointer's display, centred on it until an area is selected"
+  prefer extension window-management.getPointerPosition={"screenX": 770, "screenY": 450, "clientX": 770, "clientY": 450, "screen": {"left": 300, "top": 0, "width": 940, "height": 900, "availLeft": 300, "availTop": 0, "availWidth": 940, "availHeight": 900, "devicePixelRatio": 2, "isPrimary": true, "isInternal": true, "label": "Middle display", "clientRect": {"x": 300, "y": 0, "width": 940, "height": 900}}}
+  clock +1
+  clock data
+  expect layout "bar" centerX == 770
+  tap "stage" drag 200 100 from 250 60
+  expect layout "bar" left == 308
+  tap "stage" drag 200 100 from 1200 300
+  expect layout "bar" right == 1232
+
+test "a press beside the bar reaches the stage"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "stage" drag 100 100 from 1000 190
+  expect state x == 1000
 
 test "a tool's key picks it, a pen's path follows the pointer and a line keeps its first point"
   clock +1

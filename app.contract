@@ -7,7 +7,7 @@ use captureScreens, ScreenCaptures, ScreenCapture from "@exact/screen-capture"
 use ClipboardItem from "@exact/clipboard"
 use hostOf, named from "./host.contract"
 use mag, clamp, snap, edge, zone, press, resizeCursor, handleX, handleY from "./selection.contract"
-use Toolbar, Kind, mover, red, medium, barWidth, barHeight from "./toolbar.contract"
+use Toolbar, Kind, mover, red, medium, barHeight from "./toolbar.contract"
 
 shape Viewport
   width: number
@@ -138,8 +138,9 @@ component Koma
   derive roomY = match room { case some(r) => r.y, case none => 0 }
   derive roomW = match room { case some(r) => r.width, case none => viewport.width }
   derive roomH = match room { case some(r) => r.height, case none => viewport.height }
+  // Width of the spacer that centres the bar under the selection, to its left if positive, else its right.
+  derive barLean = chosen ? 2 * (x + w / 2 - roomX - roomW / 2) : 0
   // Under the selection, else over it, else inside it; with no selection, at the foot of the display.
-  derive barX = chosen ? clamp(x + w / 2 - barWidth() / 2, roomX + barMargin(), max(roomX + barMargin(), roomX + roomW - barWidth() - barMargin())) : roomX + (roomW - barWidth()) / 2
   derive barY = not chosen ? roomY + roomH - barHeight() - 64 : y + h + barGap() + barHeight() <= roomY + roomH - barMargin() ? y + h + barGap() : y - barGap() - barHeight() >= roomY + barMargin() ? y - barGap() - barHeight() : y + h - barGap() - barHeight()
   derive aim = press(zone(hx, hy, x, y, w, h), chosen, tool, marked, writing)
   derive cursor = aim == "resize" ? resizeCursor(edge(hx, x, x + w), edge(hy, y, y + h)) : aim == "move" ? "move" : aim == "write" ? "text" : aim == "nothing" ? "default" : "crosshair"
@@ -351,9 +352,13 @@ component Koma
             border="none" outline="none" background-color="transparent" color=color caret-color=color
             font-size=textSize(size) font-weight=600 line-height=1.3
 
-        Toolbar(left=barX, top=barY, away=busy, tool=tool, color=color, size=size, writing=writing,
-          undoable=marked, redoable=(undone.length > 0), redoKeys=host.redoKeys,
-          pickTool=pickTool, pickColor=pickColor, pickSize=pickSize, undo=undo, redo=redo, cancel=cancel, leave=leave)
+        // A spacer that doesn't fit shrinks, so the bar stops at the margin.
+        row position="absolute" left=(roomX + barMargin()) width=(roomW - barMargin() * 2) top=barY pointer-events="none"
+          box width=max(0, barLean)
+          Toolbar(away=busy, tool=tool, color=color, size=size, writing=writing,
+            undoable=marked, redoable=(undone.length > 0), redoKeys=host.redoKeys,
+            pickTool=pickTool, pickColor=pickColor, pickSize=pickSize, undo=undo, redo=redo, cancel=cancel, leave=leave)
+          box width=max(0, -barLean)
 
         column position="absolute" left=roomX width=roomW top=(roomY + 16) gap=8 align-items="center" pointer-events="none"
           if leaving != "nowhere" and (failed(pictured) or failed(copied) or failed(saved))
