@@ -175,6 +175,14 @@ component Koma
   task arrive when not live and visible
     after(1, begin)
 
+  // With no picture nothing is drawn over the desktop, not even a way out.
+  // The gate leaves out `visible`: a window shown again still has its last showing's failure until `begin`.
+  task lost when failed(frozen) key=turn
+    change(giveUp)
+  action giveUp
+    if visible and not live
+      hideWindow()
+
   // Stills no longer fit changed displays; the next capture freezes them anew.
   task outlived when live and current(displays) and outdated key=turn
     change(finish)
