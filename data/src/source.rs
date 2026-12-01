@@ -3,7 +3,7 @@
 use crate::{
     ink::{self, Screen},
     modules::clipboard,
-    shapes::{ContractValue, Mark, ScreenCapture},
+    shapes::{ContractValue, Mark, ScreenCapture, Tool},
 };
 use exact_data::storage;
 use exact_runner::{
@@ -82,7 +82,7 @@ fs.write screenshots:/"
                     return Err(bad());
                 };
                 ink::desktop(ctx, &stills, left, top);
-                let screen = if marks.iter().any(|mark| mark.tool == "pixelate") {
+                let screen = if marks.iter().any(|mark| mark.tool == Tool::Pixelate) {
                     Some(self.screen(&stills, scale)?)
                 } else {
                     None

@@ -1,7 +1,7 @@
 //! The frozen desktop and the marks over it, drawn: the canvas shown and the picture copied
 //! or saved both come from [`desktop`] and [`paint`]. [`Screen`] is what pixelation reads of the stills.
 
-use crate::shapes::{Mark, Point, ScreenCapture};
+use crate::shapes::{Mark, Point, ScreenCapture, Tool};
 use exact_runner::exact_canvas::Context2d;
 use std::{
     fs::File,
@@ -150,33 +150,37 @@ pub fn paint(ctx: &Context2d, marks: &[Mark], left: f64, top: f64, screen: Optio
         ctx.set_fill_style_str(&mark.color);
         ctx.set_line_width(mark.size);
         let (x0, y0, x1, y1) = (mark.x0, mark.y0, mark.x1, mark.y1);
-        match mark.tool.as_str() {
-            "arrow" => arrow(ctx, mark),
-            "text" => {
+        ctx.begin_path();
+        match mark.tool {
+            // No mark: it drags the selection.
+            Tool::Move => {}
+            Tool::Pen => {
+                pen(ctx, &mark.path);
+                ctx.stroke();
+            }
+            Tool::Line => {
+                ctx.move_to(x0, y0);
+                ctx.line_to(x1, y1);
+                ctx.stroke();
+            }
+            Tool::Arrow => arrow(ctx, mark),
+            Tool::Rect => {
+                ctx.rect(x0.min(x1), y0.min(y1), (x1 - x0).abs(), (y1 - y0).abs());
+                ctx.stroke();
+            }
+            Tool::Ellipse => {
+                let (rx, ry) = ((x1 - x0).abs() / 2.0, (y1 - y0).abs() / 2.0);
+                let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+                let _ = ctx.ellipse(cx, cy, rx, ry, 0.0, 0.0, std::f64::consts::TAU);
+                ctx.stroke();
+            }
+            Tool::Text => {
                 // Matches the text field in `app.contract`.
                 ctx.set_font(&format!("600 {}px system-ui", mark.size));
                 ctx.set_text_baseline("top");
                 let _ = ctx.fill_text(&mark.text, x0, y0);
             }
-            "pixelate" => pixelate(ctx, mark, screen.expect("a pixelated mark has its screen")),
-            outline => {
-                ctx.begin_path();
-                match outline {
-                    "pen" => pen(ctx, &mark.path),
-                    "line" => {
-                        ctx.move_to(x0, y0);
-                        ctx.line_to(x1, y1);
-                    }
-                    "rect" => ctx.rect(x0.min(x1), y0.min(y1), (x1 - x0).abs(), (y1 - y0).abs()),
-                    "ellipse" => {
-                        let (rx, ry) = ((x1 - x0).abs() / 2.0, (y1 - y0).abs() / 2.0);
-                        let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
-                        let _ = ctx.ellipse(cx, cy, rx, ry, 0.0, 0.0, std::f64::consts::TAU);
-                    }
-                    other => unreachable!("`{other}` has no arm here"),
-                }
-                ctx.stroke();
-            }
+            Tool::Pixelate => pixelate(ctx, mark, screen.expect("a pixelated mark has its screen")),
         }
     }
     ctx.restore();

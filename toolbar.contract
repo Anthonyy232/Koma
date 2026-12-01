@@ -1,6 +1,16 @@
-// `name` is the `tool` of the marks it draws; "move" drags the selection instead.
+// "move" drags the selection; the others draw marks.
+enum Tool
+  "move"
+  "pen"
+  "line"
+  "arrow"
+  "rect"
+  "ellipse"
+  "text"
+  "pixelate"
+
 shape Kind
-  name: enum<"move", "pen", "line", "arrow", "rect", "ellipse", "text", "pixelate">
+  name: Tool
   label: string
   key: string
   icon: string
