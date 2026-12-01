@@ -2,6 +2,9 @@
 // a capture ending, the overlay and the real clipboard are checked with `tools/peek`.
 // Each capture opens on `arrive`'s timer: `clock +1` fires it, `clock data` lands the freeze.
 size 1440x900
+// Late on 30 November there, already December in UTC.
+epoch "2026-12-01T04:15:31Z"
+time-zone "America/New_York"
 
 test "a drag selects an area"
   clock +1
@@ -277,7 +280,7 @@ test "Undo and Redo put the typed text down first"
   expect state writing == false
   expect state marks.1.text == "Hi"
 
-test "Copy delivers a picture"
+test "Copy delivers a picture of the selection"
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -285,6 +288,7 @@ test "Copy delivers a picture"
   clock data
   clock settle
   expect state copied == true
+  expect sent picture.0 == "ink"
 
 test "with no selection, Enter copies the whole desktop"
   clock +1
@@ -294,7 +298,7 @@ test "with no selection, Enter copies the whole desktop"
   clock settle
   expect state copied == true
 
-test "Save writes a picture"
+test "Save writes a picture, named by the local time"
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -302,6 +306,7 @@ test "Save writes a picture"
   clock data
   clock settle
   expect state saved == true
+  expect sent save.1 == "screenshots:/Screenshot 2026-11-30 231531.png"
 
 test "a picture that can't be copied, saved or taken says so"
   clock +1
@@ -370,7 +375,7 @@ test "Print Screen kept by Windows is told apart from Print Screen held by anoth
   clock data
   expect text "hotkey" == "Another app is using Print Screen."
 
-test "a Mac has its own capture key, words and Redo"
+test "a Mac has its own capture key, words, Redo and file name"
   prefer platform macos
   prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "reserved"}
   expect text "login" == "Open at Login"
@@ -385,8 +390,11 @@ test "a Mac has its own capture key, words and Redo"
   expect state marks == []
   type "stage" key "Control+Shift+Z"
   expect state marks.0.tool == "line"
+  tap "Save"
+  clock data
+  expect sent save.1 == "screenshots:/Screenshot 2026-11-30 at 23.15.31.png"
 
-test "Linux has its own words, and Windows' capture key and Redo"
+test "Linux has its own words and file name, and Windows' capture key and Redo"
   prefer platform linux
   prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "reserved"}
   expect text "login" == "Start at login"
@@ -399,6 +407,9 @@ test "Linux has its own words, and Windows' capture key and Redo"
   type "stage" key "Control+z"
   type "stage" key "Control+y"
   expect state marks.0.tool == "line"
+  tap "Save"
+  clock data
+  expect sent save.1 == "screenshots:/Screenshot from 2026-11-30 23-15-31.png"
 
 test "a change of displays outdates the frozen desktop"
   clock +1
