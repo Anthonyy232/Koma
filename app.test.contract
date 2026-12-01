@@ -164,6 +164,20 @@ test "a new mark or a typed text ends Redo, and putting down an empty text does 
   tap "stage" drag 50 20 from 100 100
   expect state undone == []
 
+test "a new selection ends Redo, and moving the selection does not"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Line"
+  tap "stage" drag 50 20 from 100 100
+  type "stage" key "Control+z"
+  tap "Move"
+  tap "stage" drag 20 20 from 150 110
+  expect state x == 70
+  expect state undone.0.tool == "line"
+  tap "stage" drag 100 100 from 600 500
+  expect state undone == []
+
 test "with marks to keep, a press outside the selection does not start a new one"
   clock +1
   clock data

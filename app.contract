@@ -218,6 +218,7 @@ component Koma
     if does == "select"
       drag = "select"
       chosen = false
+      undone = []
       ax = px
       ay = py
       x = px
