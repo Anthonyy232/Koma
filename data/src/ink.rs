@@ -179,9 +179,10 @@ pub fn paint(
             Tool::Text => {
                 ctx.set_font(&format!("600 {}px system-ui", mark.size));
                 // Where the field in `app.contract` shows it: ascent to descent centred on the em
-                // below `y0`, the baseline down to a whole pixel. No text: the font's own metrics,
-                // not a fallback's.
-                let font = ctx.measure_text("").expect("measuring does not fail");
+                // below `y0`, the baseline down to a whole pixel.
+                let font = ctx
+                    .measure_text(&mark.text)
+                    .expect("measuring does not fail");
                 let descent = font.font_bounding_box_descent;
                 let baseline = y0 + (mark.size + font.font_bounding_box_ascent - descent) / 2.0;
                 let _ = ctx.fill_text(&mark.text, x0, (baseline * scale).floor() / scale);
