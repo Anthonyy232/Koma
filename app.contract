@@ -295,7 +295,7 @@ component Koma
       draft = []
     drag = "idle"
     send pointer = getPointerPosition()
-    // Else the placing press leaves the focus on the stage.
+    // Else the placing press leaves nothing focused.
     if writing
       focus("words")
 
