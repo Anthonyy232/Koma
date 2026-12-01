@@ -313,13 +313,15 @@ component Koma
     put(placed.concat(ahead.slice(-1)), ahead.slice(0, -1))
 
   // A PNG of the selection's canvas (desktop under marks), or with no selection the desktop's.
+  // Nothing mid-drag: the selection or mark is unfinished.
   action leave(how: enum<"copy", "save">)
-    write()
-    leaving = how
-    // A failure stands until its mutation's next send, and those wait for the picture.
-    copied = none
-    saved = none
-    send pictured = picture(chosen ? "ink" : "screen", picturePath())
+    if drag == "idle"
+      write()
+      leaving = how
+      // A failure stands until its mutation's next send, and those wait for the picture.
+      copied = none
+      saved = none
+      send pictured = picture(chosen ? "ink" : "screen", picturePath())
   action deliver
     if leaving == "copy"
       send copied = copy(picturePath())
@@ -357,7 +359,7 @@ component Koma
 
         // Takes every press, above what it draws.
         box testId="stage" position="absolute" inset=0 cursor=cursor touch-action="none"
-          pointerdown=down pointermove=move pointerup=up
+          pointerdown=down pointermove=move pointerup=up pointercancel=up
 
         if writing
           // Taller than the type so descenders show; raised by its half-leading to sit where the canvas draws it.
