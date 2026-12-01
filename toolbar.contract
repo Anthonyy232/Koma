@@ -60,7 +60,6 @@ fn barHeight(): number = cell() + pad() * 2
 fn hint(label: string, keys: string): string = `${label} (${match first(keys.split(" ")) { case some(chord) => formatShortcut(chord), case none => "" }})`
 
 style Bar
-  display="flex"
   align-items="center"
   box-sizing="border-box"
   border-radius="radius.bar"
