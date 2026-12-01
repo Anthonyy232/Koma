@@ -5,7 +5,7 @@ use crate::{
     modules::clipboard,
     shapes::{ContractValue, Mark, ScreenCapture, Tool},
 };
-use exact_data::storage;
+use exact_data::storage::{self, StorageRoots};
 use exact_runner::{
     canvas_capture::captured_image,
     exact_canvas::{Context2d, DrawError, Frame},
@@ -18,8 +18,8 @@ use std::path::PathBuf;
 pub struct Koma {
     /// What pixelation reads, and the paths of the stills it was read from.
     screen: Option<(Vec<String>, Screen)>,
-    /// Where `app:/tmp` is on this machine.
-    scratch: PathBuf,
+    /// Set at activation, which comes before any capture.
+    roots: Option<StorageRoots>,
 }
 
 impl Koma {
@@ -28,8 +28,11 @@ impl Koma {
         let paths: Vec<_> = stills.iter().map(|still| still.path.clone()).collect();
         let screen = match self.screen.take() {
             Some((read, screen)) if read == paths => screen,
-            _ => Screen::read(stills, &self.scratch, scale)
-                .map_err(|error| DrawError::Message(error.to_string()))?,
+            _ => {
+                let roots = self.roots.as_ref().expect("the host sets the roots");
+                Screen::read(stills, roots, scale)
+                    .map_err(|error| DrawError::Message(error.to_string()))?
+            }
         };
         Ok(&self.screen.insert((paths, screen)).1)
     }
@@ -100,11 +103,11 @@ fs.write screenshots:/"
 
     fn configure_storage(
         &mut self,
-        _: PathBuf,
-        _: PathBuf,
+        data: PathBuf,
+        cache: PathBuf,
         temporary: PathBuf,
     ) -> Result<(), DataError> {
-        self.scratch = temporary;
+        self.roots = Some(StorageRoots::new(data, cache, temporary));
         Ok(())
     }
 
@@ -202,7 +205,7 @@ mod tests {
         }];
         let black = [black];
         let mut koma = Koma {
-            scratch: scratch.clone(),
+            roots: Some(StorageRoots::new("", "", &scratch)),
             ..Default::default()
         };
         koma.screen(&black, 1.0).unwrap();
@@ -213,10 +216,11 @@ mod tests {
     }
 
     #[test]
-    fn a_still_outside_app_tmp_is_not_read() {
+    fn a_still_that_is_not_an_app_file_is_not_read() {
         let scratch = std::env::temp_dir().join(format!("koma-outside-{}", std::process::id()));
         // Its name alone would find a file in the scratch folder.
-        let read = Screen::read(&[black(&scratch, "black.png")], &scratch, 1.0);
+        let roots = StorageRoots::new("", "", &scratch);
+        let read = Screen::read(&[black(&scratch, "black.png")], &roots, 1.0);
         fs::remove_dir_all(&scratch).unwrap();
         assert!(read.is_err());
     }

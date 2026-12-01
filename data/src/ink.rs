@@ -2,12 +2,11 @@
 //! or saved both come from [`desktop`] and [`paint`]. [`Screen`] is what pixelation reads of the stills.
 
 use crate::shapes::{Mark, Point, ScreenCapture, Tool};
+use exact_data::storage::{open_read, StorageRoots};
 use exact_runner::exact_canvas::Context2d;
 use std::{
-    fs::File,
     hash::{BuildHasher, RandomState},
     io, iter,
-    path::Path,
 };
 
 /// The frozen desktop as pixelation reads it: each cell of one grid over the screen, summed once.
@@ -26,19 +25,15 @@ pub struct Screen {
 }
 
 impl Screen {
-    /// `scratch` is `app:/tmp`; `scale` pixels to a point.
-    pub fn read(stills: &[ScreenCapture], scratch: &Path, scale: f64) -> io::Result<Screen> {
+    /// `scale` pixels to a point.
+    pub fn read(stills: &[ScreenCapture], roots: &StorageRoots, scale: f64) -> io::Result<Screen> {
         let mut screen = Screen::new(stills, scale);
         for still in stills {
             let Some(at) = origin(still, scale) else {
                 continue;
             };
-            let name = still
-                .path
-                .strip_prefix("app:/tmp/")
-                .ok_or_else(|| io::Error::other(format!("{} is not in app:/tmp", still.path)))?;
-            let mut reader = png::Decoder::new(io::BufReader::new(File::open(scratch.join(name))?))
-                .read_info()?;
+            let file = open_read(roots, &still.path)?;
+            let mut reader = png::Decoder::new(io::BufReader::new(file)).read_info()?;
             let mut pixels = vec![0; reader.output_buffer_size().unwrap_or_default()];
             let info = reader.next_frame(&mut pixels)?;
             if (info.color_type, info.bit_depth) != (png::ColorType::Rgba, png::BitDepth::Eight) {
