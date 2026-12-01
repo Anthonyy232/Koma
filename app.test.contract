@@ -411,6 +411,45 @@ test "Linux has its own words and file name, and Windows' capture key and Redo"
   clock data
   expect sent save.1 == "screenshots:/Screenshot from 2026-11-30 23-15-31.png"
 
+test "the capture key starts the next capture clean"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Line"
+  tap "stage" drag 50 20 from 100 100
+  tap "stage" drag 50 20 from 100 120
+  type "stage" key "Control+z"
+  fail source copy times 1
+  tap "Copy"
+  clock data
+  clock settle
+  expect text "failure" == "Couldn’t copy the picture."
+  tap "Text"
+  tap "stage" drag 0 0 from 100 100
+  type "words" "Hi"
+  // Hidden: the nearest the driver comes to put away.
+  prefer visibility-state hidden
+  tap listed globalShortcuts "capture"
+  clock data
+  prefer visibility-state visible
+  expect tree has "stage"
+  expect tree missing "failure"
+  expect state chosen == false
+  expect state w == 0
+  expect state marks == []
+  expect state undone == []
+  expect state writing == false
+  expect state words == ""
+
+test "the capture key leaves a capture under way alone"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap listed globalShortcuts "capture"
+  clock data
+  expect sent captureScreens times == 1
+  expect state chosen == true
+
 test "a change of displays outdates the frozen desktop"
   clock +1
   clock data
