@@ -192,6 +192,33 @@ test "with marks to keep, a press outside the selection does not start a new one
   expect state w == 200
   expect state marks.0.tool == "line"
 
+test "a shape that ends where it began, or a pixelation with no area, leaves no mark; a line's dot and a flat rectangle stay"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Line"
+  tap "stage" drag 50 20 from 100 100
+  type "stage" key "Control+z"
+  tap "Rectangle"
+  tap "stage" drag 0 0 from 100 100
+  tap "Ellipse"
+  tap "stage" drag 0 0 from 100 100
+  tap "Pixelate"
+  tap "stage" drag 0 0 from 100 100
+  tap "stage" drag 30 0 from 100 100
+  tap "Arrow"
+  tap "stage" drag 30 20 from 100 100 then -30 -20
+  expect state marks == []
+  expect state undone.0.tool == "line"
+  tap "stage" drag 100 100 from 600 500
+  expect state x == 600
+  tap "Line"
+  tap "stage" drag 0 0 from 650 550
+  expect state marks.0.tool == "line"
+  tap "Rectangle"
+  tap "stage" drag 0 30 from 650 550
+  expect state marks.1.tool == "rect"
+
 test "text is typed where it was placed, at the text size, and Esc leaves the text but not the capture"
   clock +1
   clock data

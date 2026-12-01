@@ -287,8 +287,11 @@ component Koma
     else if drag == "select"
       chosen = true
     if drag == "draw"
-      marks = marks.concat(draft)
-      undone = []
+      // Ended where it began: a dot is meant only with a pen or a line. Pixelation needs an area.
+      let kept = draft.filter(d => d.tool == "pen" or d.tool == "line" or (d.tool == "pixelate" ? d.x1 != d.x0 and d.y1 != d.y0 : d.x1 != d.x0 or d.y1 != d.y0))
+      if kept.length > 0
+        marks = marks.concat(kept)
+        undone = []
       draft = []
     drag = "idle"
     send pointer = getPointerPosition()
