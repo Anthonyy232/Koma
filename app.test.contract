@@ -291,6 +291,36 @@ test "Print Screen kept by Windows is told apart from Print Screen held by anoth
   clock data
   expect text "hotkey" == "Another app is using Print Screen."
 
+test "a Mac has its own capture key, words and Redo"
+  prefer platform macos
+  prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "reserved"}
+  expect text "login" == "Open at Login"
+  clock +1
+  clock data
+  expect text "hotkey" == "macOS won’t let Koma use ⇧⌘2."
+  tap "stage" drag 200 100 from 50 60
+  tap "Line"
+  tap "stage" drag 50 20 from 100 100
+  type "stage" key "Control+z"
+  type "stage" key "Control+y"
+  expect state marks == []
+  type "stage" key "Control+Shift+Z"
+  expect state marks.0.tool == "line"
+
+test "Linux has its own words, and Windows' capture key and Redo"
+  prefer platform linux
+  prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "reserved"}
+  expect text "login" == "Start at login"
+  clock +1
+  clock data
+  expect text "hotkey" == "The system is keeping Print for itself."
+  tap "stage" drag 200 100 from 50 60
+  tap "Line"
+  tap "stage" drag 50 20 from 100 100
+  type "stage" key "Control+z"
+  type "stage" key "Control+y"
+  expect state marks.0.tool == "line"
+
 test "a change of displays outdates the frozen desktop"
   clock +1
   clock data
