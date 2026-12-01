@@ -109,8 +109,9 @@ component Toolbar
   view
     // Faded, not removed, while dragging: a button hears its keys only while mounted.
     // While typing, its keys but Esc are the text field's.
+    // A click leaves the focus where it was: Enter copies, or puts down the text being typed.
     row testId="bar" class=Bar flex-shrink=0 height=barHeight() margin="0 auto"
-      gap=2 padding=pad() opacity=(away ? 0 : 1) pointer-events=(away ? "none" : "auto")
+      gap=2 padding=pad() opacity=(away ? 0 : 1) pointer-events=(away ? "none" : "auto") retainFocus=true
       transition="opacity duration.quick ease"
       for kind in kinds() key=kind.name
         button appearance="none" class=Cell width=cell() height=cell() press=pickTool(kind)

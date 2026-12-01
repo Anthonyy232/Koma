@@ -298,6 +298,37 @@ test "with no selection, Enter copies the whole desktop"
   clock settle
   expect state copied == true
 
+test "after a click on a button, Enter copies and does not press it again"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Line"
+  tap "stage" drag 50 20 from 100 100
+  tap "stage" drag 50 20 from 100 120
+  tap "Undo"
+  type "stage" key "Enter"
+  expect state marks.0.tool == "line"
+  clock data
+  clock settle
+  expect state copied == true
+  tap "Yellow"
+  type "stage" key "Enter"
+  clock data
+  clock settle
+  expect sent copy times == 2
+
+test "while typing, a click on a colour leaves Enter to the text"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Text"
+  tap "stage" drag 0 0 from 100 100
+  type "words" "Hi"
+  tap "Yellow"
+  type "stage" key "Enter"
+  expect state writing == false
+  expect state marks.0.color == "#ffcc00"
+
 test "Save writes a picture, named by the local time"
   clock +1
   clock data
