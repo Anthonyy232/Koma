@@ -277,6 +277,59 @@ test "Save writes a picture"
   clock settle
   expect state saved == true
 
+test "a picture that can't be copied, saved or taken says so"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  expect tree missing "failure"
+  fail source copy times 1
+  tap "Copy"
+  clock data
+  clock settle
+  expect text "failure" == "Couldn’t copy the picture."
+  fail source save times 1
+  tap "Save"
+  clock data
+  clock settle
+  expect text "failure" == "Couldn’t save the picture."
+  fail source picture times 1
+  tap "Copy"
+  clock data
+  clock settle
+  expect text "failure" == "Couldn’t copy the picture."
+
+test "a failed copy goes when the next try begins, and stays gone once it works"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  fail source copy times 1
+  tap "Copy"
+  clock data
+  clock settle
+  expect text "failure" == "Couldn’t copy the picture."
+  tap "Save"
+  expect tree missing "failure"
+  clock data
+  clock settle
+  expect state saved == true
+  expect tree missing "failure"
+
+test "a failed save goes when the next try begins, and stays gone once it works"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  fail source save times 1
+  tap "Save"
+  clock data
+  clock settle
+  expect text "failure" == "Couldn’t save the picture."
+  tap "Copy"
+  expect tree missing "failure"
+  clock data
+  clock settle
+  expect state copied == true
+  expect tree missing "failure"
+
 test "Print Screen kept by Windows is told apart from Print Screen held by another app"
   prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "reserved"}
   expect state reserved == true

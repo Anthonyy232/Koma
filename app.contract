@@ -378,7 +378,7 @@ component Koma
 
         column position="absolute" left=roomX width=roomW top=(roomY + 16) gap=8 align-items="center" pointer-events="none"
           if leaving != "nowhere" and (failed(pictured) or failed(copied) or failed(saved))
-            text (leaving == "save" ? "Couldn’t save the picture." : "Couldn’t copy the picture.") class=Label role="status"
+            text (leaving == "save" ? "Couldn’t save the picture." : "Couldn’t copy the picture.") testId="failure" class=Label role="status"
           if current(hotkey) and not hotkey.registered
             text (reserved ? host.captureKept : `Another app is using ${formatShortcut(host.capture)}.`) testId="hotkey" class=Label role="status"
 
