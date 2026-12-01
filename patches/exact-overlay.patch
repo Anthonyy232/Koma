@@ -355,10 +355,10 @@ index fe1cd761..b83baae4 100644
          titlebar: None,
          own_app: Default::default(),
 diff --git a/scripts/app.schema.json b/scripts/app.schema.json
-index 75a5ec56..e39fdb7d 100644
+index 65dfbfe4..893fe02c 100644
 --- a/scripts/app.schema.json
 +++ b/scripts/app.schema.json
-@@ -1098,7 +1098,8 @@
+@@ -1115,7 +1115,8 @@
                  "height": { "type": "number", "minimum": 1, "maximum": 16384 },
                  "minWidth": { "type": "number", "minimum": 1, "maximum": 16384 },
                  "minHeight": { "type": "number", "minimum": 1, "maximum": 16384 },
