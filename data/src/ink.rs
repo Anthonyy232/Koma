@@ -133,9 +133,16 @@ pub fn desktop(ctx: &Context2d, stills: &[ScreenCapture], left: f64, top: f64) {
     }
 }
 
-/// `marks` in desktop points, onto a canvas whose top left is (`left`, `top`).
+/// `marks` in desktop points, onto a canvas whose top left is (`left`, `top`), `scale` pixels to a point.
 /// `screen`: what pixelated marks hide.
-pub fn paint(ctx: &Context2d, marks: &[Mark], left: f64, top: f64, screen: Option<&Screen>) {
+pub fn paint(
+    ctx: &Context2d,
+    marks: &[Mark],
+    left: f64,
+    top: f64,
+    scale: f64,
+    screen: Option<&Screen>,
+) {
     ctx.save();
     let _ = ctx.translate(-left, -top);
     ctx.set_line_cap("round");
@@ -170,10 +177,14 @@ pub fn paint(ctx: &Context2d, marks: &[Mark], left: f64, top: f64, screen: Optio
                 ctx.stroke();
             }
             Tool::Text => {
-                // Matches the text field in `app.contract`.
                 ctx.set_font(&format!("600 {}px system-ui", mark.size));
-                ctx.set_text_baseline("top");
-                let _ = ctx.fill_text(&mark.text, x0, y0);
+                // Where the field in `app.contract` shows it: ascent to descent centred on the em
+                // below `y0`, the baseline down to a whole pixel. No text: the font's own metrics,
+                // not a fallback's.
+                let font = ctx.measure_text("").expect("measuring does not fail");
+                let descent = font.font_bounding_box_descent;
+                let baseline = y0 + (mark.size + font.font_bounding_box_ascent - descent) / 2.0;
+                let _ = ctx.fill_text(&mark.text, x0, (baseline * scale).floor() / scale);
             }
             Tool::Pixelate => pixelate(ctx, mark, screen.expect("a pixelated mark has its screen")),
         }
@@ -306,6 +317,7 @@ fn cells(mark: &Mark, screen: &Screen) -> Vec<Cell> {
 mod tests {
     use super::*;
     use crate::shapes::DOMRect;
+    use exact_runner::exact_canvas::list::{self, Op};
 
     fn area(x0: f64, y0: f64, x1: f64, y1: f64) -> Mark {
         Mark {
@@ -348,6 +360,25 @@ mod tests {
         let mut screen = Screen::new(&[still(0.0, 0.0, width, height)], scale);
         screen.add((0, 0), width, pixels);
         screen
+    }
+
+    #[test]
+    fn text_lands_where_the_field_centres_it_on_a_whole_pixel() {
+        let text = Mark {
+            tool: Tool::Text,
+            size: 20.0,
+            // 101 px.
+            y0: 80.8,
+            text: "Hi".into(),
+            ..Default::default()
+        };
+        let ctx = Context2d::new();
+        paint(&ctx, &[text], 0.0, 0.0, 1.25, None);
+        let lists = ctx.take_lists();
+        let records = list::records(&lists[0]).unwrap();
+        let drawn = records.iter().find(|r| r.op == Op::FillText).unwrap();
+        // With no host the ascent is the size and the descent a fifth of it: 101 + 22.5 px.
+        assert_eq!(drawn.at(1) * 1.25, 123.0);
     }
 
     #[test]

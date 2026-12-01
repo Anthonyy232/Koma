@@ -90,7 +90,7 @@ fs.write screenshots:/"
                 } else {
                     None
                 };
-                ink::paint(ctx, &marks, left, top, screen);
+                ink::paint(ctx, &marks, left, top, frame.scale, screen);
             }
             _ => return Err(bad()),
         }

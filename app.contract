@@ -362,7 +362,7 @@ component Koma
           pointerdown=down pointermove=move pointerup=up pointercancel=up
 
         if writing
-          // Taller than the type so descenders show; raised by its half-leading to sit where the canvas draws it.
+          // Taller than the type so descenders show, and centred on its em, as the canvas draws it.
           input id="words" testId="words" value=words input=typed submit=write aria-label="Text"
             position="absolute" left=tx top=(ty - textSize(size) * (textLine() - 1) / 2) width=max(40, x + w - tx) height=(textSize(size) * textLine()) padding=0
             border="none" outline="none" background-color="transparent" color=color caret-color=color
