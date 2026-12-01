@@ -3,8 +3,6 @@ use globalShortcut, globalshortcut, GlobalShortcut from "@exact/global-shortcuts
 use loginItemStatus, registerLoginItem, unregisterLoginItem, LoginItemStatus from "@exact/login-item"
 use getPointerPosition, PointerPosition, getScreenDetails, ScreenDetails from "@exact/window-management"
 use captureScreens, ScreenCaptures, ScreenCapture from "@exact/screen-capture"
-// Links the package; the data source writes the clipboard with it.
-use ClipboardItem from "@exact/clipboard"
 use hostOf, named from "./host.contract"
 use mag, clamp, snap, edge, zone, press, resizeCursor, handleX, handleY from "./selection.contract"
 use Toolbar, Tool, Kind, mover, red, medium, barHeight from "./toolbar.contract"
