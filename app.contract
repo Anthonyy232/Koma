@@ -205,7 +205,11 @@ component Koma
     else
       send registered = unregisterLoginItem()
 
+  // Touch and pen contacts are 0 too.
   action down(e: PointerEvent)
+    if e.button == 0
+      pressed(e)
+  action pressed(e: PointerEvent)
     let px = snap(e.offsetX, scale)
     let py = snap(e.offsetY, scale)
     let does = press(zone(px, py, x, y, w, h), chosen, tool, marked, writing)

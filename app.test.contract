@@ -87,6 +87,18 @@ test "the bar stays on the pointer's display when the selection reaches past it 
   tap "stage" drag 200 100 from 600 60
   expect state barY == 308
 
+test "a right press on the stage does nothing"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "stage" contextmenu
+  expect state chosen == true
+  tap "Text"
+  tap "stage" drag 0 0 from 100 100
+  type "words" "Hi"
+  tap "stage" contextmenu
+  expect state words == "Hi"
+
 test "a press beside the bar reaches the stage"
   clock +1
   clock data
