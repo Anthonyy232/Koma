@@ -48,7 +48,7 @@ Starting Koma, or opening it again while it is running, also starts a capture.
 | `T` | Text: click, type, then Enter |
 | `X` | Pixelate                      |
 
-The toolbar has six colours (red, yellow, green, blue, black and white) and three weights, which also set the size of text. `Ctrl+Z` undoes the last mark, and `Ctrl+Shift+Z` or `Ctrl+Y` brings it back.
+The toolbar has six colours (red, yellow, green, blue, black and white) and three weights, which also set the size of text. `Tab` moves between the tools, the colours and the weights, and the arrow keys pick within each. `Ctrl+Z` undoes the last mark, and `Ctrl+Shift+Z` or `Ctrl+Y` brings it back.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/feature-pixelate-dark.png">

@@ -5,7 +5,7 @@
 //!   run:<exe>[,<arg>...]   launch; while Koma runs, hands over to it and ends
 //!   wait:<ms>
 //!   move:x,y  click:x,y  drag:x,y,x2,y2
-//!   key:<chord>            ctrl, shift, escape, enter, printscreen or one letter or digit, joined by +
+//!   key:<chord>            ctrl, shift, escape, enter, tab, left, right, printscreen or one letter or digit, joined by +
 //!   text:<text>
 //!   global:<chord>         a key chord sent to whatever has the keyboard
 //!   shot:<path>[@x,y,w,h]  the desktop, or a crop of it, as a PNG
@@ -290,6 +290,9 @@ fn chord(text: &str) -> Result<Vec<u16>, String> {
             "shift" => Ok(VK_SHIFT),
             "escape" => Ok(VK_ESCAPE),
             "enter" => Ok(VK_RETURN),
+            "tab" => Ok(VK_TAB),
+            "left" => Ok(VK_LEFT),
+            "right" => Ok(VK_RIGHT),
             "printscreen" => Ok(VK_SNAPSHOT),
             one if one.len() == 1 && one.as_bytes()[0].is_ascii_alphanumeric() => {
                 Ok(one.as_bytes()[0].to_ascii_uppercase() as u16)

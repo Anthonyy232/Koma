@@ -53,6 +53,7 @@ fn weights(): Weight[] = [
 
 fn cell(): number = 32
 fn pad(): number = 6
+fn gap(): number = 2
 fn copyKeys(): string = "Enter Mod+C"
 fn barHeight(): number = cell() + pad() * 2
 fn hint(label: string, keys: string): string = `${label} (${match first(keys.split(" ")) { case some(chord) => formatShortcut(chord), case none => "" }})`
@@ -108,23 +109,26 @@ component Toolbar
     // While typing, its keys but Esc are the text field's.
     // A click leaves the focus where it was: Enter copies, or puts down the text being typed.
     row testId="bar" class=Bar flex-shrink=0 height=barHeight() margin="0 auto"
-      gap=2 padding=pad() opacity=(away ? 0 : 1) pointer-events=(away ? "none" : "auto") retainFocus=true
+      gap=gap() padding=pad() opacity=(away ? 0 : 1) pointer-events=(away ? "none" : "auto") retainFocus=true
       transition="opacity duration.quick ease"
-      for kind in kinds() key=kind.name
-        button appearance="none" class=Cell width=cell() height=cell() press=pickTool(kind)
-          title=hint(kind.label, kind.key) aria-label=kind.label aria-pressed=(tool.name == kind.name)
-          aria-keyshortcuts=(writing ? "" : kind.key)
-          Icon(d=kind.icon)
+      row role="radiogroup" aria-label="Tool" gap=gap()
+        for kind in kinds() key=kind.name
+          button appearance="none" class=Cell width=cell() height=cell() press=pickTool(kind)
+            title=hint(kind.label, kind.key) aria-label=kind.label role="radio" aria-checked=(tool.name == kind.name) testId=kind.label
+            aria-keyshortcuts=(writing ? "" : kind.key)
+            Icon(d=kind.icon)
       Divider()
-      for swatch in swatches() key=swatch.color
-        button appearance="none" class=Cell width=cell() height=cell() press=pickColor(swatch.color)
-          title=swatch.label aria-label=swatch.label aria-pressed=(color == swatch.color)
-          box width=16 height=16 border-radius=8 background-color=swatch.color box-shadow="0 0 0 1px hud.ring"
+      row role="radiogroup" aria-label="Colour" gap=gap()
+        for swatch in swatches() key=swatch.color
+          button appearance="none" class=Cell width=cell() height=cell() press=pickColor(swatch.color)
+            title=swatch.label aria-label=swatch.label role="radio" aria-checked=(color == swatch.color) testId=swatch.label
+            box width=16 height=16 border-radius=8 background-color=swatch.color box-shadow="0 0 0 1px hud.ring"
       Divider()
-      for weight in weights() key=weight.size
-        button appearance="none" class=Cell width=cell() height=cell() press=pickSize(weight.size)
-          title=weight.label aria-label=weight.label aria-pressed=(size == weight.size)
-          box width=(weight.size + 4) height=(weight.size + 4) border-radius=(weight.size / 2 + 2) background-color="hud.ink"
+      row role="radiogroup" aria-label="Weight" gap=gap()
+        for weight in weights() key=weight.size
+          button appearance="none" class=Cell width=cell() height=cell() press=pickSize(weight.size)
+            title=weight.label aria-label=weight.label role="radio" aria-checked=(size == weight.size) testId=weight.label
+            box width=(weight.size + 4) height=(weight.size + 4) border-radius=(weight.size / 2 + 2) background-color="hud.ink"
       Divider()
       Command(label="Undo", keys="Mod+Z", icon="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3", off=(not undoable), quiet=writing, run=undo)
       Command(label="Redo", keys=redoKeys, icon="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3", off=(not redoable), quiet=writing, run=redo)
