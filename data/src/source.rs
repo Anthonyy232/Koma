@@ -1,5 +1,3 @@
-//! What the interface asks of the desktop.
-
 use crate::{
     ink::{self, Screen},
     modules::clipboard,

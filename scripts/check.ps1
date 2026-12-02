@@ -1,4 +1,3 @@
-# Everything a change must pass: the contract tests, then formatting, lints and unit tests.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 

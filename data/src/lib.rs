@@ -1,5 +1,3 @@
-//! Koma's data source and what it draws. No platform code.
-
 mod ink;
 mod source;
 

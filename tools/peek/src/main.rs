@@ -1,4 +1,4 @@
-//! Drives Koma on the real desktop and looks at the result: a development tool.
+//! Drives Koma on the real desktop and looks at the result.
 //!
 //!   peek run:dist-windows/Koma.exe wait:1500 drag:300,300,900,700 shot:out.png key:escape kill
 //!
@@ -73,7 +73,6 @@ fn perform(verb: &str, rest: &str, child: &mut Option<Child>) -> Result<(), Stri
                 .args(parts)
                 .spawn()
                 .map_err(|why| format!("`{exe}`: {why}"))?;
-            // Koma is one process: a launch while it runs hands over to it and ends.
             if running {
                 launch.wait().map_err(|why| why.to_string())?;
             } else {
@@ -154,7 +153,6 @@ fn perform(verb: &str, rest: &str, child: &mut Option<Child>) -> Result<(), Stri
             }
         }
         "move" | "click" | "drag" => {
-            // From and to; the same point unless dragging.
             let [x, y, x2, y2] = if verb == "drag" {
                 numbers(rest)?
             } else {
@@ -203,7 +201,6 @@ fn stop(child: &mut Child) {
     let _ = child.wait();
 }
 
-/// Exactly `N` comma-separated integers.
 fn numbers<const N: usize>(text: &str) -> Result<[i32; N], String> {
     let n = text
         .split(',')
@@ -286,7 +283,6 @@ fn send(input: INPUT) {
     sleep(Duration::from_millis(5));
 }
 
-/// `ctrl+shift+z`, `escape`, `enter`, `a`.
 fn chord(text: &str) -> Result<Vec<u16>, String> {
     text.split('+')
         .map(|name| match name {
@@ -369,7 +365,7 @@ fn desktop() -> Rect {
     }
 }
 
-/// What the screen shows in `rect`: BGRA rows, top first, whose alpha means nothing.
+/// BGRA rows, top first; the alpha means nothing.
 fn capture(rect: Rect) -> Vec<u8> {
     let mut pixels = vec![0u8; rect.width as usize * rect.height as usize * 4];
     let info = BITMAPINFO {

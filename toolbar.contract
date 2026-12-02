@@ -1,4 +1,3 @@
-// "move" drags the selection; the others draw marks.
 enum Tool
   "move"
   "pen"
@@ -56,7 +55,6 @@ fn cell(): number = 32
 fn pad(): number = 6
 fn copyKeys(): string = "Enter Mod+C"
 fn barHeight(): number = cell() + pad() * 2
-// A button's tooltip: its label and first chord, in the reader's notation.
 fn hint(label: string, keys: string): string = `${label} (${match first(keys.split(" ")) { case some(chord) => formatShortcut(chord), case none => "" }})`
 
 style Bar

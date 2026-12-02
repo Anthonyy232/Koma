@@ -1,20 +1,13 @@
-// Everything that differs by host.
-
 shape Host
   os: enum<"windows", "macos", "linux">
-  // The global shortcut that starts a capture.
   capture: string
-  // Told when the system keeps the capture key for itself.
   captureKept: string
-  // Redo's chords; the first is shown.
+  // The first is shown.
   redoKeys: string
-  // The status menu's login item.
   atLogin: string
 
-// `platform` is `exactPage().platform`; any other host gets Windows' ways.
 // A Mac has no PrtSc; ⇧⌘2 sits beside its own ⇧⌘3 to 5.
 fn hostOf(platform: string): Host = platform == "macos" ? mac("Meta+Shift+2") : platform == "linux" ? linux("PrintScreen") : windows("PrintScreen")
-// Windows holds PrtSc for its Snipping Tool until its setting is off.
 fn windows(capture: string): Host = Host(os="windows", capture=capture,
   captureKept=`Windows is keeping ${formatShortcut(capture)} for itself. In Settings, under Accessibility, Keyboard, turn off “Use the Print screen key to open screen capture”.`,
   redoKeys="Mod+Shift+Z Mod+Y", atLogin="Start at login")
@@ -27,7 +20,6 @@ fn linux(capture: string): Host = Host(os="linux", capture=capture,
   captureKept=`The system is keeping ${formatShortcut(capture)} for itself.`,
   redoKeys="Mod+Shift+Z Mod+Y", atLogin="Start at login")
 
-// As each host names its own:
-// `Screenshot 2026-11-11 142307.png`, `Screenshot 2026-11-11 at 14.23.07.png`, `Screenshot from 2026-11-11 14-23-07.png`.
+// As each host names its own screenshots.
 fn named(at: number, offset: number, host: Host): string = `Screenshot ${host.os == "linux" ? "from " : ""}${formatDate(at, offset, "iso")} ${host.os == "macos" ? "at " : ""}${formatTime(at, offset, "iso").replaceAll(":", between(host))}.png`
 fn between(host: Host): string = host.os == "macos" ? "." : host.os == "linux" ? "-" : ""

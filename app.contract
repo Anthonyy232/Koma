@@ -20,7 +20,6 @@ shape Page
   visibilityState: string
   // True while the window is put away.
   persisted: bool
-  // How many times the window has come back.
   restores: number
   platform: string
 
@@ -41,21 +40,17 @@ shape Mark
   text: string
 
 fn stillScale(still: ScreenCapture): number = match still.screen.clientRect { case some(rect) => still.width / rect.width, case none => still.screen.devicePixelRatio }
-// To tell whether the displays changed since the freeze.
 fn layout(left: number, top: number, width: number, height: number, ratio: number): string = `${left},${top} ${width}x${height} @${ratio}`
 fn textSize(size: number): number = size * 4 + 8
 fn textLine(): number = 1.3
-// The least the bar keeps from the display's edges, its gap to the selection, and with no selection its rise over the display's foot.
 fn barMargin(): number = 8
 fn barGap(): number = 12
 fn barRise(): number = 64
-// How far the size label rises over the selection, or sits inside it.
 fn labelRise(): number = 26
 fn labelInset(): number = 8
-// Stills and the picture, until `forget`.
 fn folder(): string = "app:/tmp/freeze"
 fn picturePath(): string = `${folder()}/picture.png`
-// "nothing" while typing (a press only puts the text down), and outside the selection with marks to keep. Also sets the cursor.
+// While typing a press only puts the text down; outside the selection it keeps the marks.
 fn press(at: Zone, chosen: bool, tool: Kind, marked: bool, writing: bool): enum<"nothing", "select", "resize", "move", "write", "draw"> = writing ? "nothing" : not chosen ? "select" : at == "frame" ? "resize" : at == "inside" ? (tool.name == "move" ? "move" : tool.name == "text" ? "write" : "draw") : marked ? "nothing" : "select"
 
 style Label
@@ -130,14 +125,14 @@ component Koma
   derive nowLayout = displays.screens.map(d => layout(d.left, d.top, d.width, d.height, d.devicePixelRatio))
   derive outdated = nowLayout.length != frozenLayout.length or frozenLayout.map(l => nowLayout.includes(l)).includes(false)
   derive written = words == "" ? [] : [Mark(tool="text", color=color, size=textSize(size), x0=tx, y0=ty, x1=tx, y1=ty, path=[], text=words)]
-  // With the typed text put down: the marks, and what Redo has left.
+  // As if the typed text were put down, which ends Redo.
   derive placed = marks.concat(written)
   derive ahead = written.length > 0 ? [] : undone
   derive reserved = hotkey.reason == some("reserved")
   derive shown = chosen or drag == "select"
   derive marked = placed.length > 0
   derive busy = drag == "select" or drag == "move" or drag == "resize"
-  // The pointer's display, for the bar and messages: never across a seam. The window until known.
+  // The pointer's display, so the bar and messages never straddle a seam.
   derive room = match pointer { case some(at) => at.screen.clientRect, case none => none }
   derive roomX = match room { case some(r) => r.x, case none => 0 }
   derive roomY = match room { case some(r) => r.y, case none => 0 }
@@ -145,14 +140,12 @@ component Koma
   derive roomH = match room { case some(r) => r.height, case none => viewport.height }
   // Width of the spacer that centres the bar under the selection, to its left if positive, else its right.
   derive barLean = chosen ? 2 * (x + w / 2 - roomX - roomW / 2) : 0
-  // The highest and lowest the bar's top may be.
   derive barTop = roomY + barMargin()
   derive barFoot = roomY + roomH - barMargin() - barHeight()
-  // Under the selection, else over it, else inside it, and on the display wherever the selection is; with no selection, at the foot of the display.
   derive barY = not chosen ? roomY + roomH - barHeight() - barRise() : clamp(y + h + barGap() <= barFoot ? y + h + barGap() : y - barGap() - barHeight() >= barTop ? y - barGap() - barHeight() : y + h - barGap() - barHeight(), barTop, barFoot)
   derive aim = press(zone(hx, hy, x, y, w, h), chosen, tool, marked, writing)
   derive cursor = aim == "resize" ? resizeCursor(edge(hx, x, x + w), edge(hy, y, y + h)) : aim == "move" ? "move" : aim == "write" ? "text" : aim == "nothing" ? "default" : "crosshair"
-  // The size label sits over the selection, or inside it where the screen or the bar leaves no room.
+  // Inside when the display's top or the bar takes the room above.
   derive labelOver = y - labelRise() >= roomY + 4 and barY > y
 
   // Freeze before showing, so the picture has what was open.
@@ -277,7 +270,7 @@ component Koma
       draft = draft.map(d => Mark(d, x1=px, y1=py, path=(d.tool == "pen" ? d.path.concat([Point(x=px, y=py)]) : d.path)))
 
   action up
-    // Too small to be meant: no selection, or the one before the resize.
+    // Too small to be meant.
     let small = w < 4 or h < 4
     if drag == "resize" and small
       x = ox
@@ -290,7 +283,7 @@ component Koma
     else if drag == "select"
       chosen = true
     if drag == "draw"
-      // Ended where it began: a dot is meant only with a pen or a line. Pixelation needs an area.
+      // A dot is meant only with a pen or a line; pixelation needs an area.
       let kept = draft.filter(d => d.tool == "pen" or d.tool == "line" or (d.tool == "pixelate" ? d.x1 != d.x0 and d.y1 != d.y0 : d.x1 != d.x0 or d.y1 != d.y0))
       if kept.length > 0
         marks = marks.concat(kept)
@@ -323,7 +316,6 @@ component Koma
   action redo
     put(placed.concat(ahead.slice(-1)), ahead.slice(0, -1))
 
-  // A PNG of the selection's canvas (desktop under marks), or with no selection the desktop's.
   // Nothing mid-drag: the selection or mark is unfinished.
   action leave(how: enum<"copy", "save">)
     if drag == "idle"
@@ -368,7 +360,7 @@ component Koma
             box position="absolute" left=(x + w * handleX(i) - 4) top=(y + h * handleY(i) - 4) width=8 height=8
               border-radius=4 background-color="hud.ink" box-shadow="0 0 0 1px shade, 0 1px 3px shade"
 
-        // Takes every press, above what it draws.
+        // Above what it draws, so it takes every press.
         box testId="stage" position="absolute" inset=0 cursor=cursor touch-action="none"
           pointerdown=down pointermove=move pointerup=up pointercancel=up
 
@@ -393,7 +385,7 @@ component Koma
           if current(hotkey) and not hotkey.registered
             text (reserved ? host.captureKept : `Another app is using ${formatShortcut(host.capture)}.`) testId="hotkey" class=Label role="status"
 
-      // The status icon and its menu, which Exact ends with Exit.
+      // Exact ends this menu with Exit.
       button id="status" -exact-menu="status" popovertarget="app"
         text "Koma"
       column id="app" popover="auto" role="menu" position="absolute" aria-label="Koma"

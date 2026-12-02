@@ -1,5 +1,3 @@
-// Run by `bun exact.mjs test windows`, headless on a fixture display. The driver has no window to put away, so
-// a capture ending, the overlay and the real clipboard are checked with `tools/peek`.
 // Each capture opens on `arrive`'s timer: `clock +1` fires it, `clock data` lands the freeze.
 size 1440x900
 // Late on 30 November there, already December in UTC.

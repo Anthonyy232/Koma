@@ -5,7 +5,6 @@ edition = "2021"
 license = "GPL-3.0-only"
 publish = false
 
-# Its own workspace: a development tool, apart from the app's.
 [workspace]
 
 [dependencies]

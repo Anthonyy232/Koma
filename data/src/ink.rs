@@ -1,5 +1,4 @@
-//! The frozen desktop and the marks over it, drawn: the canvas shown and the picture copied
-//! or saved both come from [`desktop`] and [`paint`]. [`Screen`] is what pixelation reads of the stills.
+//! The canvas shown and the picture copied or saved both come from [`desktop`] and [`paint`].
 
 use crate::shapes::{Mark, Point, ScreenCapture, Tool};
 use exact_data::storage::{open_read, StorageRoots};
@@ -9,12 +8,12 @@ use std::{
     io, iter,
 };
 
-/// The frozen desktop as pixelation reads it: each cell of one grid over the screen, summed once.
+/// The stills, summed per cell once, for pixelation.
 pub struct Screen {
     /// Per cell: red, green and blue sums, then the pixel count; rows of `columns`, top first.
     sums: Vec<[u32; 4]>,
     columns: usize,
-    /// A cell's side, in pixels.
+    /// In pixels.
     cell: usize,
     width: usize,
     height: usize,
@@ -25,7 +24,6 @@ pub struct Screen {
 }
 
 impl Screen {
-    /// `scale` pixels to a point.
     pub fn read(stills: &[ScreenCapture], roots: &StorageRoots, scale: f64) -> io::Result<Screen> {
         let mut screen = Screen::new(stills, scale);
         for still in stills {
@@ -47,7 +45,6 @@ impl Screen {
         Ok(screen)
     }
 
-    /// Nothing summed yet, over the desktop the stills cover.
     fn new(stills: &[ScreenCapture], scale: f64) -> Screen {
         let far = |edge: fn(&ScreenCapture, (usize, usize)) -> usize| {
             stills
@@ -71,7 +68,7 @@ impl Screen {
         }
     }
 
-    /// `pixels`: RGBA rows `width` across, top first, their top left at (`x`, `y`).
+    /// `pixels`: RGBA rows, top first.
     fn add(&mut self, (x, y): (usize, usize), width: usize, pixels: &[u8]) {
         let (cell, columns) = (self.cell, self.columns);
         // Up to the edge of the cell `x` is in.
@@ -94,12 +91,10 @@ impl Screen {
         }
     }
 
-    /// The pixel column `points` across the screen, kept on it.
     fn column(&self, points: f64) -> usize {
         self.pixel(points, self.width)
     }
 
-    /// The pixel row `points` down the screen, kept on it.
     fn row(&self, points: f64) -> usize {
         self.pixel(points, self.height)
     }
@@ -109,7 +104,7 @@ impl Screen {
     }
 }
 
-/// Where `still`'s top left is on the desktop, in pixels; none if [`desktop`] draws it nowhere.
+/// In pixels; none if [`desktop`] draws it nowhere.
 fn origin(still: &ScreenCapture, scale: f64) -> Option<(usize, usize)> {
     let pixel = |points: f64| (points * scale).round() as usize;
     let rect = still.screen.client_rect.as_ref()?;
@@ -133,8 +128,7 @@ pub fn desktop(ctx: &Context2d, stills: &[ScreenCapture], left: f64, top: f64) {
     }
 }
 
-/// `marks` in desktop points, onto a canvas whose top left is (`left`, `top`), `scale` pixels to a point.
-/// `screen`: what pixelated marks hide.
+/// Placed as [`desktop`]; `scale` pixels to a point; `screen` is what pixelated marks hide.
 pub fn paint(
     ctx: &Context2d,
     marks: &[Mark],
@@ -154,7 +148,6 @@ pub fn paint(
         let (x0, y0, x1, y1) = (mark.x0, mark.y0, mark.x1, mark.y1);
         ctx.begin_path();
         match mark.tool {
-            // No mark: it drags the selection.
             Tool::Move => {}
             Tool::Pen => {
                 pen(ctx, &mark.path);
@@ -193,7 +186,6 @@ pub fn paint(
     ctx.restore();
 }
 
-/// Through `points`, curving between segment midpoints.
 /// Never empty: a pen mark starts at its press.
 fn pen(ctx: &Context2d, points: &[Point]) {
     let (first, last) = (&points[0], &points[points.len() - 1]);
@@ -230,14 +222,14 @@ fn arrow(ctx: &Context2d, mark: &Mark) {
     ctx.fill();
 }
 
-/// Pixelation cell side, in points.
+/// In points.
 const CELL: f64 = 12.0;
 /// Cells past its own that a cell averages, each way.
 const REACH: usize = 2;
 /// Most a grain moves a channel, of 255.
 const GRAIN: u64 = 16;
 
-/// One flat square of a pixelated area, in pixels.
+/// In pixels.
 struct Cell {
     x: usize,
     y: usize,
@@ -345,7 +337,6 @@ mod tests {
         still
     }
 
-    /// Each still filled with its one grey, summed as [`Screen::read`] sums it.
     fn screen(stills: &[(ScreenCapture, u8)], scale: f64) -> Screen {
         let captures: Vec<_> = stills.iter().map(|(still, _)| still.clone()).collect();
         let mut screen = Screen::new(&captures, scale);
