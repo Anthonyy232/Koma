@@ -12,5 +12,5 @@
   "app": { "id": "com.anthonyla.koma", "name": "Koma" },
   "host": { "windows": { "window": { "keepRunning": true, "overlay": true } } },
   "deploy": { "store": { "windows": "0" } },
-  "rust": { "data": { "crate": "koma-data", "type": "koma_data::Koma" } }
+  "rust": { "data": { "crate": "koma-data", "type": "koma_data::Koma", "packages": ["@exact/clipboard"] } }
 }

@@ -1,8 +1,22 @@
 version: 2
-# No cargo updates: the manifests name crates in vendor/exact, which is fetched, not committed.
+# No cargo updates for data/ or the root Cargo.lock: data/ joins the workspace exact.mjs generates in
+# .exact/shells, which Dependabot can't resolve. `bun exact.mjs lock` writes that lock.
 updates:
   - package-ecosystem: github-actions
     directories: [/, /.github/actions/setup]
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 5
+    groups:
+      minor-patch:
+        update-types: [minor, patch]
+      major:
+        update-types: [major]
+    commit-message:
+      prefix: chore(deps)
+  - package-ecosystem: cargo
+    directory: /tools/peek
     schedule:
       interval: monthly
     cooldown:

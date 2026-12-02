@@ -12,7 +12,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          version=$(jq -r .version app.json)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match app.json's version $version"
+            exit 1
+          fi
+        env:
+          TAG: ${{ github.ref_name }}
+
   checks:
+    needs: version
     uses: ./.github/workflows/checks.yml
 
   build:
@@ -24,7 +38,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: bun exact.mjs windows --release
-      # Onto the draft written for this version, or a new one.
       - run: |
           gh release view $env:TAG *> $null
           if ($LASTEXITCODE) { gh release create $env:TAG --draft --verify-tag --title "Koma $($env:TAG.TrimStart('v'))" }

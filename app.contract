@@ -3,11 +3,9 @@ use globalShortcut, globalshortcut, GlobalShortcut from "@exact/global-shortcuts
 use loginItemStatus, registerLoginItem, unregisterLoginItem, LoginItemStatus from "@exact/login-item"
 use getPointerPosition, PointerPosition, getScreenDetails, ScreenDetails from "@exact/window-management"
 use captureScreens, ScreenCaptures, ScreenCapture from "@exact/screen-capture"
-// Links the package; the data source writes the clipboard with it.
-use ClipboardItem from "@exact/clipboard"
-use hostOf, keycaps, named from "./host.contract"
-use mag, clamp, snap, edge, zone, press, resizeCursor, handleX, handleY from "./selection.contract"
-use Toolbar, Kind, mover, barWidth, barHeight from "./toolbar.contract"
+use hostOf, named from "./host.contract"
+use mag, clamp, snap, edge, zone, Zone, resizeCursor, handleX, handleY from "./selection.contract"
+use Toolbar, Tool, Kind, mover, red, medium, barHeight from "./toolbar.contract"
 
 shape Viewport
   width: number
@@ -22,7 +20,6 @@ shape Page
   visibilityState: string
   // True while the window is put away.
   persisted: bool
-  // How many times the window has come back.
   restores: number
   platform: string
 
@@ -31,7 +28,7 @@ shape Point
   y: number
 
 shape Mark
-  tool: enum<"move", "pen", "line", "arrow", "rect", "ellipse", "text", "pixelate">
+  tool: Tool
   color: string
   // The stroke's width, or a text's font size.
   size: number
@@ -42,16 +39,19 @@ shape Mark
   path: Point[]
   text: string
 
-shape Done
-  ok: bool
-
 fn stillScale(still: ScreenCapture): number = match still.screen.clientRect { case some(rect) => still.width / rect.width, case none => still.screen.devicePixelRatio }
-// To tell whether the displays changed since the freeze.
 fn layout(left: number, top: number, width: number, height: number, ratio: number): string = `${left},${top} ${width}x${height} @${ratio}`
 fn textSize(size: number): number = size * 4 + 8
-// Stills and the picture, until `forget`.
+fn textLine(): number = 1.3
+fn barMargin(): number = 8
+fn barGap(): number = 12
+fn barRise(): number = 64
+fn labelRise(): number = 26
+fn labelInset(): number = 8
 fn folder(): string = "app:/tmp/freeze"
 fn picturePath(): string = `${folder()}/picture.png`
+// While typing a press only puts the text down; outside the selection it keeps the marks.
+fn press(at: Zone, chosen: bool, tool: Kind, marked: bool, writing: bool): enum<"nothing", "select", "resize", "move", "write", "draw"> = writing ? "nothing" : not chosen ? "select" : at == "frame" ? "resize" : at == "inside" ? (tool.name == "move" ? "move" : tool.name == "text" ? "write" : "draw") : marked ? "nothing" : "select"
 
 style Label
   padding="2px 6px"
@@ -67,17 +67,17 @@ component Koma
   resource viewport = exactViewport() as shape Viewport
   resource page = exactPage() as shape Page
   resource time = exactTime() as shape Time
-  resource hotkey = globalShortcut(id="capture", keys=host.capture) as shape GlobalShortcut else empty(id="capture", keys="", registered=false)
-  resource login = loginItemStatus() as shape LoginItemStatus else empty(available=false, state="unknown")
+  resource hotkey = globalShortcut(id="capture", keys=host.capture) as shape GlobalShortcut else empty()
+  resource login = loginItemStatus() as shape LoginItemStatus else empty(state="unknown")
   // Answered again whenever a display comes, goes, moves or changes scale.
   resource displays = getScreenDetails() as shape ScreenDetails
   mutation frozen as shape ScreenCaptures then open
   mutation registered as shape LoginItemStatus refreshes login
   mutation pointer as shape PointerPosition
-  mutation pictured as shape Done then deliver
-  mutation copied as shape Done then finish
-  mutation saved as shape Done then finish
-  mutation forgotten as shape Done
+  mutation pictured as shape bool then deliver
+  mutation copied as shape bool then finish
+  mutation saved as shape bool then finish
+  mutation forgotten as shape bool
 
   // Which showing of the window the frozen desktop is for, as `page.restores` counts them.
   state turn = -1
@@ -103,8 +103,8 @@ component Koma
   state hy = 0
 
   state tool: Kind = mover()
-  state color = "#ff3b30"
-  state size = 4
+  state color = red().color
+  state size = medium().size
   state marks: Mark[] = []
   state undone: Mark[] = []
   state draft: Mark[] = []
@@ -115,34 +115,41 @@ component Koma
   state leaving: enum<"nowhere", "copy", "save"> = "nowhere"
 
   derive host = hostOf(page.platform)
-  // Read from the window, so any way it goes (the bar, Alt+F4) ends the capture.
-  derive live = turn == page.restores and not page.persisted and page.visibilityState == "visible"
+  // Read from the window, so any way it goes (the bar, its close key) ends the capture.
+  derive visible = not page.persisted and page.visibilityState == "visible"
+  derive live = turn == page.restores and visible
   derive stills = match frozen { case some(desktop) => desktop.captures, case none => [] }
+  // One scale for every still: so on Windows; a Mac's displays each have their own.
   derive scale = match first(stills) { case some(still) => stillScale(still), case none => 1 }
   derive frozenLayout = stills.map(s => layout(s.screen.left, s.screen.top, s.screen.width, s.screen.height, s.screen.devicePixelRatio))
   derive nowLayout = displays.screens.map(d => layout(d.left, d.top, d.width, d.height, d.devicePixelRatio))
   derive outdated = nowLayout.length != frozenLayout.length or frozenLayout.map(l => nowLayout.includes(l)).includes(false)
   derive written = words == "" ? [] : [Mark(tool="text", color=color, size=textSize(size), x0=tx, y0=ty, x1=tx, y1=ty, path=[], text=words)]
-  // Windows holds PrtSc for its Snipping Tool until its setting is off.
-  derive reserved = match hotkey.reason { case some(why) => why == "reserved", case none => false }
+  // As if the typed text were put down, which ends Redo.
+  derive placed = marks.concat(written)
+  derive ahead = written.length > 0 ? [] : undone
+  derive reserved = hotkey.reason == some("reserved")
   derive shown = chosen or drag == "select"
+  derive marked = placed.length > 0
   derive busy = drag == "select" or drag == "move" or drag == "resize"
-  // The pointer's display, for the bar and messages: never across a seam. The window until known.
+  // The pointer's display, so the bar and messages never straddle a seam.
   derive room = match pointer { case some(at) => at.screen.clientRect, case none => none }
   derive roomX = match room { case some(r) => r.x, case none => 0 }
   derive roomY = match room { case some(r) => r.y, case none => 0 }
   derive roomW = match room { case some(r) => r.width, case none => viewport.width }
   derive roomH = match room { case some(r) => r.height, case none => viewport.height }
-  // Under the selection, else over it, else inside it; with no selection, at the foot of the display.
-  derive barX = chosen ? clamp(x + w / 2 - barWidth() / 2, roomX + 8, max(roomX + 8, roomX + roomW - barWidth() - 8)) : roomX + (roomW - barWidth()) / 2
-  derive barY = chosen == false ? roomY + roomH - barHeight() - 64 : y + h + 12 + barHeight() <= roomY + roomH - 8 ? y + h + 12 : y - 12 - barHeight() >= roomY + 8 ? y - 12 - barHeight() : y + h - 12 - barHeight()
-  derive aim = press(zone(hx, hy, x, y, w, h), chosen, tool, marks.length > 0)
+  // Width of the spacer that centres the bar under the selection, to its left if positive, else its right.
+  derive barLean = chosen ? 2 * (x + w / 2 - roomX - roomW / 2) : 0
+  derive barTop = roomY + barMargin()
+  derive barFoot = roomY + roomH - barMargin() - barHeight()
+  derive barY = not chosen ? roomY + roomH - barHeight() - barRise() : clamp(y + h + barGap() <= barFoot ? y + h + barGap() : y - barGap() - barHeight() >= barTop ? y - barGap() - barHeight() : y + h - barGap() - barHeight(), barTop, barFoot)
+  derive aim = press(zone(hx, hy, x, y, w, h), chosen, tool, marked, writing)
   derive cursor = aim == "resize" ? resizeCursor(edge(hx, x, x + w), edge(hy, y, y + h)) : aim == "move" ? "move" : aim == "write" ? "text" : aim == "nothing" ? "default" : "crosshair"
-  // The size label sits over the selection, or inside it where the screen or the bar leaves no room.
-  derive labelOver = y - roomY >= 30 and barY > y
+  // Inside when the display's top or the bar takes the room above.
+  derive labelOver = y - labelRise() >= roomY + 4 and barY > y
 
   // Freeze before showing, so the picture has what was open.
-  action heard(id: string)
+  action heard
     if not live
       begin()
   action begin
@@ -166,15 +173,24 @@ component Koma
     focus()
   // Shown without a capture: opened by the person, at launch or again while running.
   // A delay, not `change`: `begin` leads to `turn`, which this gate reads.
-  task arrive when not live and not page.persisted and page.visibilityState == "visible"
+  task arrive when not live and visible
     after(1, begin)
+
+  // With no picture nothing is drawn over the desktop, not even a way out.
+  // The gate leaves out `visible`: a window shown again still has its last showing's failure until `begin`.
+  task lost when failed(frozen) key=turn
+    change(giveUp)
+  action giveUp
+    if visible and not live
+      hideWindow()
 
   // Stills no longer fit changed displays; the next capture freezes them anew.
   task outlived when live and current(displays) and outdated key=turn
     change(finish)
 
   // No picture of the desktop left on disk, however the window went.
-  task tidy when turn >= 0 and page.persisted key=turn
+  // Keyed on nothing `open` writes: it runs while the window is still put away.
+  task tidy when page.persisted key=page.restores
     change(forget)
   action forget
     send forgotten = forget(folder())
@@ -185,15 +201,20 @@ component Koma
     else
       send registered = unregisterLoginItem()
 
+  // Touch and pen contacts are 0 too.
   action down(e: PointerEvent)
+    if e.button == 0
+      pressed(e)
+  action pressed(e: PointerEvent)
     let px = snap(e.offsetX, scale)
     let py = snap(e.offsetY, scale)
-    let does = writing ? "nothing" : press(zone(px, py, x, y, w, h), chosen, tool, marks.length > 0)
+    let does = press(zone(px, py, x, y, w, h), chosen, tool, marked, writing)
     if writing
       write()
     if does == "select"
       drag = "select"
       chosen = false
+      undone = []
       ax = px
       ay = py
       x = px
@@ -248,25 +269,29 @@ component Koma
     if drag == "draw" and moved
       draft = draft.map(d => Mark(d, x1=px, y1=py, path=(d.tool == "pen" ? d.path.concat([Point(x=px, y=py)]) : d.path)))
 
-  action up(e: PointerEvent)
-    // Too small to be meant: no selection, or the one before the resize.
-    if drag == "resize" and (w < 4 or h < 4)
+  action up
+    // Too small to be meant.
+    let small = w < 4 or h < 4
+    if drag == "resize" and small
       x = ox
       y = oy
       w = ow
       h = oh
-    else if drag == "select" and (w < 4 or h < 4)
+    else if drag == "select" and small
       w = 0
       h = 0
     else if drag == "select"
       chosen = true
     if drag == "draw"
-      marks = marks.concat(draft)
-      undone = []
+      // A dot is meant only with a pen or a line; pixelation needs an area.
+      let kept = draft.filter(d => d.tool == "pen" or d.tool == "line" or (d.tool == "pixelate" ? d.x1 != d.x0 and d.y1 != d.y0 : d.x1 != d.x0 or d.y1 != d.y0))
+      if kept.length > 0
+        marks = marks.concat(kept)
+        undone = []
       draft = []
     drag = "idle"
     send pointer = getPointerPosition()
-    // Else the placing press leaves the focus on the stage.
+    // Else the placing press leaves nothing focused.
     if writing
       focus("words")
 
@@ -279,28 +304,32 @@ component Koma
     size = value
   action typed(value: string)
     words = value
-  action write
-    marks = marks.concat(written)
-    undone = written.length > 0 ? [] : undone
+  action put(done: Mark[], taken: Mark[])
+    marks = done
+    undone = taken
     writing = false
     words = ""
+  action write
+    put(placed, ahead)
   action undo
-    undone = undone.concat(marks.slice(-1))
-    marks = marks.slice(0, -1)
+    put(placed.slice(0, -1), ahead.concat(placed.slice(-1)))
   action redo
-    marks = marks.concat(undone.slice(-1))
-    undone = undone.slice(0, -1)
+    put(placed.concat(ahead.slice(-1)), ahead.slice(0, -1))
 
-  // A PNG of the selection's canvas (desktop under marks), or with no selection the desktop's.
+  // Nothing mid-drag: the selection or mark is unfinished.
   action leave(how: enum<"copy", "save">)
-    write()
-    leaving = how
-    send pictured = picture(chosen ? "ink" : "screen", picturePath())
+    if drag == "idle"
+      write()
+      leaving = how
+      // A failure stands until its mutation's next send, and those wait for the picture.
+      copied = none
+      saved = none
+      send pictured = picture(chosen ? "ink" : "screen", picturePath())
   action deliver
     if leaving == "copy"
       send copied = copy(picturePath())
     else
-      send saved = save(picturePath(), named(time.epochAtZero + performanceNow(), time.utcOffset, host))
+      send saved = save(picturePath(), `screenshots:/${named(time.epochAtZero + performanceNow(), time.utcOffset, host)}`)
   action cancel
     if writing
       writing = false
@@ -320,42 +349,46 @@ component Koma
         box position="absolute" left=(x + w) right=0 top=y height=h background-color="shade"
 
         if shown
-          canvas surface=ink(marks.concat(draft), x, y, stills, turn, scale) position="absolute" left=x top=y width=w height=h
+          canvas surface=ink(marks.concat(draft), x, y, stills, scale) position="absolute" left=x top=y width=w height=h
           box position="absolute" left=(x - 1) top=(y - 1) width=(w + 2) height=(h + 2) box-sizing="border-box"
             border="1px solid hud.ink" box-shadow="0 0 0 1px shade"
           text `${round(w * scale)} × ${round(h * scale)}` class=Label
-            position="absolute" left=(labelOver ? x : x + 8) top=(labelOver ? y - 26 : y + 8)
+            position="absolute" left=(labelOver ? x : x + labelInset()) top=(labelOver ? y - labelRise() : y + labelInset())
 
         if chosen
           for i in range(8) key=i
             box position="absolute" left=(x + w * handleX(i) - 4) top=(y + h * handleY(i) - 4) width=8 height=8
               border-radius=4 background-color="hud.ink" box-shadow="0 0 0 1px shade, 0 1px 3px shade"
 
-        // Takes every press, above what it draws.
+        // Above what it draws, so it takes every press.
         box testId="stage" position="absolute" inset=0 cursor=cursor touch-action="none"
-          pointerdown=down pointermove=move pointerup=up
+          pointerdown=down pointermove=move pointerup=up pointercancel=up
 
         if writing
-          // Taller than the type so descenders show; raised by its half-leading to sit where the canvas draws it.
+          // Taller than the type so descenders show, and centred on its em, as the canvas draws it.
           input id="words" testId="words" value=words input=typed submit=write aria-label="Text"
-            position="absolute" left=tx top=(ty - textSize(size) * 0.15) width=max(40, x + w - tx) height=(textSize(size) * 1.3) padding=0
+            position="absolute" left=tx top=(ty - textSize(size) * (textLine() - 1) / 2) width=max(40, x + w - tx) height=(textSize(size) * textLine()) padding=0
             border="none" outline="none" background-color="transparent" color=color caret-color=color
-            font-size=textSize(size) font-weight=600 line-height=1.3
+            font-size=textSize(size) font-weight=600 line-height=textLine()
 
-        Toolbar(left=barX, top=barY, away=busy, host=host, tool=tool, color=color, size=size, writing=writing,
-          undoable=(marks.length > 0), redoable=(undone.length > 0),
-          pickTool=pickTool, pickColor=pickColor, pickSize=pickSize, undo=undo, redo=redo, cancel=cancel, leave=leave)
+        // A spacer that doesn't fit shrinks, so the bar stops at the margin.
+        row position="absolute" left=(roomX + barMargin()) width=(roomW - barMargin() * 2) top=barY pointer-events="none"
+          box width=max(0, barLean)
+          Toolbar(away=busy, tool=tool, color=color, size=size, writing=writing,
+            undoable=marked, redoable=(ahead.length > 0), redoKeys=host.redoKeys,
+            pickTool=pickTool, pickColor=pickColor, pickSize=pickSize, undo=undo, redo=redo, cancel=cancel, leave=leave)
+          box width=max(0, -barLean)
 
         column position="absolute" left=roomX width=roomW top=(roomY + 16) gap=8 align-items="center" pointer-events="none"
           if leaving != "nowhere" and (failed(pictured) or failed(copied) or failed(saved))
-            text (leaving == "save" ? "Couldn’t save the picture." : "Couldn’t copy the picture.") class=Label role="status"
+            text (leaving == "save" ? "Couldn’t save the picture." : "Couldn’t copy the picture.") testId="failure" class=Label role="status"
           if current(hotkey) and not hotkey.registered
-            text (reserved ? "Windows is keeping PrtSc for itself. In Settings, under Accessibility, Keyboard, turn off “Use the Print screen key to open screen capture”." : `Another app is using ${keycaps(host.capture)}.`) class=Label role="status"
+            text (reserved ? host.captureKept : `Another app is using ${formatShortcut(host.capture)}.`) testId="hotkey" class=Label role="status"
 
-      // The status icon and its menu, which Exact ends with Exit.
+      // Exact ends this menu with Exit.
       button id="status" -exact-menu="status" popovertarget="app"
         text "Koma"
       column id="app" popover="auto" role="menu" position="absolute" aria-label="Koma"
         button role="menuitemcheckbox" aria-checked=(login.state == "enabled") press=startAtLogin(login.state != "enabled")
           popovertarget="app" popovertargetaction="hide"
-          text "Start at login"
+          text host.atLogin testId="login"

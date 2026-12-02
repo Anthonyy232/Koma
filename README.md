@@ -62,11 +62,11 @@ Ordinary pixelation can be undone: pixelate guesses until one matches. Koma colo
   <img src=".github/readme/feature-deliver-light.png" alt="04. Out in one key. Koma's toolbar: tools, colours, weights, undo, redo, cancel, save and a Copy button.">
 </picture>
 
-| Key                | Action                                            |
-| ------------------ | ------------------------------------------------- |
-| `Enter` or `Ctrl+C` | Copy the picture to the clipboard                 |
-| `Ctrl+S`           | Save it to your Screenshots folder                |
-| `Esc`              | Cancel the capture, or the text you are typing    |
+| Key                 | Action                                         |
+| ------------------- | ---------------------------------------------- |
+| `Enter` or `Ctrl+C` | Copy the picture to the clipboard              |
+| `Ctrl+S`            | Save it to your Screenshots folder             |
+| `Esc`               | Cancel the capture, or the text you are typing |
 
 Saved pictures are PNG files named the way Windows names its own, such as `Screenshot 2026-11-11 142307.png`. The frozen pictures of your desktop are deleted as soon as the capture ends.
 

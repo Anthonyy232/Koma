@@ -1,44 +1,64 @@
-//! Marks, painted. The canvas shown and the picture copied both come from [`paint`].
+//! The canvas shown and the picture copied or saved both come from [`desktop`] and [`paint`].
 
-use crate::shapes::{Mark, Point, ScreenCapture};
+use crate::shapes::{Mark, Point, ScreenCapture, Tool};
+use exact_data::storage::{open_read, StorageRoots};
 use exact_runner::exact_canvas::Context2d;
-use std::hash::{BuildHasher, RandomState};
+use std::{
+    hash::{BuildHasher, RandomState},
+    io, iter,
+};
 
-/// The frozen desktop as pixelation reads it: each cell of one grid over the screen, summed once.
+/// The stills, summed per cell once, for pixelation.
 pub struct Screen {
     /// Per cell: red, green and blue sums, then the pixel count; rows of `columns`, top first.
     sums: Vec<[u32; 4]>,
     columns: usize,
-    /// A cell's side, in pixels.
+    /// In pixels.
     cell: usize,
     width: usize,
     height: usize,
-    /// Physical pixels per point.
+    /// Pixels to a point.
     scale: f64,
     /// Per capture, so no two pixelate alike.
     grain: RandomState,
 }
 
 impl Screen {
-    /// `pixels`: RGBA rows `width` across, top first; `scale` pixels to a point.
-    pub fn new(pixels: &[u8], width: usize, height: usize, scale: f64) -> Screen {
-        let cell = (CELL * scale).round().max(1.0) as usize;
-        let columns = width.div_ceil(cell);
-        let mut sums = vec![[0u32; 4]; columns * height.div_ceil(cell)];
-        for (y, line) in pixels.chunks_exact(width * 4).enumerate() {
-            let sums = &mut sums[y / cell * columns..][..columns];
-            for (sum, run) in sums.iter_mut().zip(line.chunks(cell * 4)) {
-                let run = run.as_chunks::<4>().0;
-                for pixel in run {
-                    for channel in 0..3 {
-                        sum[channel] += u32::from(pixel[channel]);
-                    }
-                }
-                sum[3] += run.len() as u32;
+    pub fn read(stills: &[ScreenCapture], roots: &StorageRoots, scale: f64) -> io::Result<Screen> {
+        let mut screen = Screen::new(stills, scale);
+        for still in stills {
+            let Some(at) = origin(still, scale) else {
+                continue;
+            };
+            let file = open_read(roots, &still.path)?;
+            let mut reader = png::Decoder::new(io::BufReader::new(file)).read_info()?;
+            let mut pixels = vec![0; reader.output_buffer_size().unwrap_or_default()];
+            let info = reader.next_frame(&mut pixels)?;
+            if (info.color_type, info.bit_depth) != (png::ColorType::Rgba, png::BitDepth::Eight) {
+                return Err(io::Error::other(format!(
+                    "{} is not 8-bit RGBA",
+                    still.path
+                )));
             }
+            screen.add(at, info.width as usize, &pixels);
         }
+        Ok(screen)
+    }
+
+    fn new(stills: &[ScreenCapture], scale: f64) -> Screen {
+        let far = |edge: fn(&ScreenCapture, (usize, usize)) -> usize| {
+            stills
+                .iter()
+                .filter_map(|still| Some(edge(still, origin(still, scale)?)))
+                .max()
+                .unwrap_or(0)
+        };
+        let width = far(|still, (x, _)| x + still.width as usize);
+        let height = far(|still, (_, y)| y + still.height as usize);
+        let cell = (CELL * scale).round() as usize;
+        let columns = width.div_ceil(cell);
         Screen {
-            sums,
+            sums: vec![[0; 4]; columns * height.div_ceil(cell)],
             columns,
             cell,
             width,
@@ -48,12 +68,33 @@ impl Screen {
         }
     }
 
-    /// The pixel column `points` across the screen, kept on it.
+    /// `pixels`: RGBA rows, top first.
+    fn add(&mut self, (x, y): (usize, usize), width: usize, pixels: &[u8]) {
+        let (cell, columns) = (self.cell, self.columns);
+        // Up to the edge of the cell `x` is in.
+        let first = (cell - x % cell).min(width) * 4;
+        for (row, line) in pixels.chunks_exact(width * 4).enumerate() {
+            let sums = &mut self.sums[(y + row) / cell * columns + x / cell..];
+            let (head, rest) = line.split_at(first);
+            for (sum, run) in sums
+                .iter_mut()
+                .zip(iter::once(head).chain(rest.chunks(cell * 4)))
+            {
+                let run = run.as_chunks::<4>().0;
+                for pixel in run {
+                    for channel in 0..3 {
+                        sum[channel] += u32::from(pixel[channel]);
+                    }
+                }
+                sum[3] += run.len() as u32;
+            }
+        }
+    }
+
     fn column(&self, points: f64) -> usize {
         self.pixel(points, self.width)
     }
 
-    /// The pixel row `points` down the screen, kept on it.
     fn row(&self, points: f64) -> usize {
         self.pixel(points, self.height)
     }
@@ -61,6 +102,13 @@ impl Screen {
     fn pixel(&self, points: f64, limit: usize) -> usize {
         (points * self.scale).round().clamp(0.0, limit as f64) as usize
     }
+}
+
+/// In pixels; none if [`desktop`] draws it nowhere.
+fn origin(still: &ScreenCapture, scale: f64) -> Option<(usize, usize)> {
+    let pixel = |points: f64| (points * scale).round() as usize;
+    let rect = still.screen.client_rect.as_ref()?;
+    Some((pixel(rect.x), pixel(rect.y)))
 }
 
 /// Onto a canvas whose top left is (`left`, `top`) of the desktop, in points.
@@ -80,9 +128,15 @@ pub fn desktop(ctx: &Context2d, stills: &[ScreenCapture], left: f64, top: f64) {
     }
 }
 
-/// `marks` in desktop points, onto a canvas whose top left is (`left`, `top`).
-/// `screen`: what pixelated marks hide.
-pub fn paint(ctx: &Context2d, marks: &[Mark], left: f64, top: f64, screen: Option<&Screen>) {
+/// Placed as [`desktop`]; `scale` pixels to a point; `screen` is what pixelated marks hide.
+pub fn paint(
+    ctx: &Context2d,
+    marks: &[Mark],
+    left: f64,
+    top: f64,
+    scale: f64,
+    screen: Option<&Screen>,
+) {
     ctx.save();
     let _ = ctx.translate(-left, -top);
     ctx.set_line_cap("round");
@@ -92,43 +146,49 @@ pub fn paint(ctx: &Context2d, marks: &[Mark], left: f64, top: f64, screen: Optio
         ctx.set_fill_style_str(&mark.color);
         ctx.set_line_width(mark.size);
         let (x0, y0, x1, y1) = (mark.x0, mark.y0, mark.x1, mark.y1);
-        match mark.tool.as_str() {
-            "arrow" => arrow(ctx, mark),
-            "text" => {
-                // Matches the text field in `app.contract`.
-                ctx.set_font(&format!("600 {}px system-ui", mark.size));
-                ctx.set_text_baseline("top");
-                let _ = ctx.fill_text(&mark.text, x0, y0);
-            }
-            "pixelate" => pixelate(ctx, mark, screen.expect("a pixelated mark has its screen")),
-            outline => {
-                ctx.begin_path();
-                match outline {
-                    "pen" => pen(ctx, &mark.path),
-                    "line" => {
-                        ctx.move_to(x0, y0);
-                        ctx.line_to(x1, y1);
-                    }
-                    "rect" => ctx.rect(x0.min(x1), y0.min(y1), (x1 - x0).abs(), (y1 - y0).abs()),
-                    "ellipse" => {
-                        let (rx, ry) = ((x1 - x0).abs() / 2.0, (y1 - y0).abs() / 2.0);
-                        let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
-                        let _ = ctx.ellipse(cx, cy, rx, ry, 0.0, 0.0, std::f64::consts::TAU);
-                    }
-                    other => unreachable!("`{other}` has no arm here"),
-                }
+        ctx.begin_path();
+        match mark.tool {
+            Tool::Move => {}
+            Tool::Pen => {
+                pen(ctx, &mark.path);
                 ctx.stroke();
             }
+            Tool::Line => {
+                ctx.move_to(x0, y0);
+                ctx.line_to(x1, y1);
+                ctx.stroke();
+            }
+            Tool::Arrow => arrow(ctx, mark),
+            Tool::Rect => {
+                ctx.rect(x0.min(x1), y0.min(y1), (x1 - x0).abs(), (y1 - y0).abs());
+                ctx.stroke();
+            }
+            Tool::Ellipse => {
+                let (rx, ry) = ((x1 - x0).abs() / 2.0, (y1 - y0).abs() / 2.0);
+                let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+                let _ = ctx.ellipse(cx, cy, rx, ry, 0.0, 0.0, std::f64::consts::TAU);
+                ctx.stroke();
+            }
+            Tool::Text => {
+                ctx.set_font(&format!("600 {}px system-ui", mark.size));
+                // Where the field in `app.contract` shows it: ascent to descent centred on the em
+                // below `y0`, the baseline down to a whole pixel.
+                let font = ctx
+                    .measure_text(&mark.text)
+                    .expect("measuring does not fail");
+                let descent = font.font_bounding_box_descent;
+                let baseline = y0 + (mark.size + font.font_bounding_box_ascent - descent) / 2.0;
+                let _ = ctx.fill_text(&mark.text, x0, (baseline * scale).floor() / scale);
+            }
+            Tool::Pixelate => pixelate(ctx, mark, screen.expect("a pixelated mark has its screen")),
         }
     }
     ctx.restore();
 }
 
-/// Through `points`, curving between segment midpoints.
+/// Never empty: a pen mark starts at its press.
 fn pen(ctx: &Context2d, points: &[Point]) {
-    let (Some(first), Some(last)) = (points.first(), points.last()) else {
-        return;
-    };
+    let (first, last) = (&points[0], &points[points.len() - 1]);
     ctx.move_to(first.x, first.y);
     // A dot, for a press that never moved.
     ctx.line_to(first.x, first.y);
@@ -162,14 +222,14 @@ fn arrow(ctx: &Context2d, mark: &Mark) {
     ctx.fill();
 }
 
-/// Pixelation cell side, in points.
+/// In points.
 const CELL: f64 = 12.0;
 /// Cells past its own that a cell averages, each way.
 const REACH: usize = 2;
 /// Most a grain moves a channel, of 255.
 const GRAIN: u64 = 16;
 
-/// One flat square of a pixelated area, in pixels.
+/// In pixels.
 struct Cell {
     x: usize,
     y: usize,
@@ -219,6 +279,10 @@ fn cells(mark: &Mark, screen: &Screen) -> Vec<Cell> {
                     total.iter_mut().zip(sum).for_each(|(t, s)| *t += s);
                 }
             }
+            // Only gaps between displays around: the canvas shows nothing here either.
+            if total[3] == 0 {
+                continue;
+            }
             let grain = (screen.grain.hash_one((column, row)) % (GRAIN + 1)) as u32;
             let rgb = [0, 1, 2].map(|channel| {
                 let average = total[channel] / total[3];
@@ -245,6 +309,8 @@ fn cells(mark: &Mark, screen: &Screen) -> Vec<Cell> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shapes::DOMRect;
+    use exact_runner::exact_canvas::list::{self, Op};
 
     fn area(x0: f64, y0: f64, x1: f64, y1: f64) -> Mark {
         Mark {
@@ -256,6 +322,57 @@ mod tests {
         }
     }
 
+    /// `width` by `height` pixels, its top left at (`x`, `y`) in points.
+    fn still(x: f64, y: f64, width: usize, height: usize) -> ScreenCapture {
+        let mut still = ScreenCapture {
+            width: width as f64,
+            height: height as f64,
+            ..Default::default()
+        };
+        still.screen.client_rect = Some(DOMRect {
+            x,
+            y,
+            ..Default::default()
+        });
+        still
+    }
+
+    fn screen(stills: &[(ScreenCapture, u8)], scale: f64) -> Screen {
+        let captures: Vec<_> = stills.iter().map(|(still, _)| still.clone()).collect();
+        let mut screen = Screen::new(&captures, scale);
+        for (still, grey) in stills {
+            let (width, height) = (still.width as usize, still.height as usize);
+            let at = origin(still, scale).expect("placed");
+            screen.add(at, width, &vec![*grey; width * height * 4]);
+        }
+        screen
+    }
+
+    fn whole(pixels: &[u8], width: usize, height: usize, scale: f64) -> Screen {
+        let mut screen = Screen::new(&[still(0.0, 0.0, width, height)], scale);
+        screen.add((0, 0), width, pixels);
+        screen
+    }
+
+    #[test]
+    fn text_lands_where_the_field_centres_it_on_a_whole_pixel() {
+        let text = Mark {
+            tool: Tool::Text,
+            size: 20.0,
+            // 101 px.
+            y0: 80.8,
+            text: "Hi".into(),
+            ..Default::default()
+        };
+        let ctx = Context2d::new();
+        paint(&ctx, &[text], 0.0, 0.0, 1.25, None);
+        let lists = ctx.take_lists();
+        let records = list::records(&lists[0]).unwrap();
+        let drawn = records.iter().find(|r| r.op == Op::FillText).unwrap();
+        // With no host the ascent is the size and the descent a fifth of it: 101 + 22.5 px.
+        assert_eq!(drawn.at(1) * 1.25, 123.0);
+    }
+
     #[test]
     fn a_cell_is_coloured_by_what_is_far_around_it_not_by_itself() {
         // Black but for one white cell, which its own average would leave white.
@@ -263,7 +380,7 @@ mod tests {
         for y in 60..72 {
             pixels[(y * 120 + 60) * 4..(y * 120 + 72) * 4].fill(255);
         }
-        let screen = Screen::new(&pixels, 120, 120, 1.0);
+        let screen = whole(&pixels, 120, 120, 1.0);
         let cells = cells(&area(60.0, 60.0, 72.0, 72.0), &screen);
         assert_eq!(cells.len(), 1);
         assert!(cells[0].rgb.iter().all(|&c| c < 64), "{:?}", cells[0].rgb);
@@ -272,7 +389,7 @@ mod tests {
     #[test]
     fn a_cell_at_the_edge_averages_only_the_pixels_there_are() {
         // 20 px square: the second column and row of 12 px cells are 8 wide.
-        let screen = Screen::new(&[255; 20 * 20 * 4], 20, 20, 1.0);
+        let screen = whole(&[255; 20 * 20 * 4], 20, 20, 1.0);
         let cells = cells(&area(12.0, 12.0, 20.0, 20.0), &screen);
         assert_eq!(cells.len(), 1);
         assert!(
@@ -283,9 +400,56 @@ mod tests {
     }
 
     #[test]
+    fn stills_land_on_their_own_pixels_and_share_the_cell_at_their_seam() {
+        // 15 px cells. The right still starts at 15.625 px: rounded to 16, just past the left's.
+        let screen = screen(
+            &[
+                (still(0.0, 0.0, 16, 15), 0),
+                (still(12.5, 0.0, 15, 15), 255),
+            ],
+            1.25,
+        );
+        let white = |columns: u32| columns * 15 * 255;
+        assert_eq!(
+            screen.sums,
+            [
+                [0, 0, 0, 15 * 15],
+                [white(14), white(14), white(14), 15 * 15],
+                [white(1), white(1), white(1), 15],
+            ]
+        );
+    }
+
+    #[test]
+    fn a_still_with_no_place_on_the_desktop_is_left_out() {
+        let nowhere = ScreenCapture {
+            width: 100.0,
+            height: 100.0,
+            ..Default::default()
+        };
+        let screen = Screen::new(&[nowhere, still(0.0, 0.0, 12, 12)], 1.0);
+        assert_eq!((screen.width, screen.height), (12, 12));
+    }
+
+    #[test]
+    fn gaps_between_displays_count_for_nothing() {
+        // Two black displays, corner to corner; the area spans the gaps beside them.
+        let screen = screen(
+            &[
+                (still(0.0, 0.0, 60, 60), 0),
+                (still(120.0, 120.0, 60, 60), 0),
+            ],
+            1.0,
+        );
+        let cells = cells(&area(0.0, 0.0, 180.0, 180.0), &screen);
+        assert!(cells.iter().any(|c| (c.x, c.y) == (0, 0)));
+        assert!(!cells.iter().any(|c| (c.x, c.y) == (168, 0)));
+    }
+
+    #[test]
     fn cells_cover_the_area_and_nothing_past_it_at_a_fractional_scale() {
         let pixels = vec![0u8; 200 * 200 * 4];
-        let screen = Screen::new(&pixels, 200, 200, 1.25);
+        let screen = whole(&pixels, 200, 200, 1.25);
         // 38..88 by 13..63 in pixels, dragged from the right.
         let cells = cells(&area(70.4, 10.4, 30.4, 50.4), &screen);
         assert!(cells
