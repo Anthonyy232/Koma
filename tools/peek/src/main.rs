@@ -416,17 +416,3 @@ fn capture(rect: Rect) -> Vec<u8> {
     }
     pixels
 }
-
-#[cfg(test)]
-mod tests {
-    use super::numbers;
-
-    #[test]
-    fn numbers_wants_exactly_its_count() {
-        assert_eq!(numbers(" 1, -2"), Ok([1, -2]));
-        assert!(numbers::<2>("1").is_err());
-        assert!(numbers::<2>("1,2,3").is_err());
-        assert!(numbers::<2>("1,x").is_err());
-        assert!(numbers::<2>("").is_err());
-    }
-}

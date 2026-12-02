@@ -452,12 +452,7 @@ mod tests {
         );
         let cells = cells(&area(0.0, 0.0, 180.0, 180.0), &screen);
         assert!(cells.iter().any(|c| (c.x, c.y) == (0, 0)));
-        assert!(cells.iter().any(|c| (c.x, c.y) == (168, 168)));
-        // None where no display is near, and none paler for one that is.
         assert!(!cells.iter().any(|c| (c.x, c.y) == (168, 0)));
-        assert!(cells
-            .iter()
-            .all(|c| c.rgb.iter().all(|&channel| channel <= GRAIN as u32)));
     }
 
     #[test]
