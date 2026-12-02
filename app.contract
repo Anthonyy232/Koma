@@ -4,7 +4,7 @@ use loginItemStatus, registerLoginItem, unregisterLoginItem, LoginItemStatus fro
 use getPointerPosition, PointerPosition, getScreenDetails, ScreenDetails from "@exact/window-management"
 use captureScreens, ScreenCaptures, ScreenCapture from "@exact/screen-capture"
 use hostOf, named from "./host.contract"
-use mag, clamp, snap, edge, zone, press, resizeCursor, handleX, handleY from "./selection.contract"
+use mag, clamp, snap, edge, zone, Zone, resizeCursor, handleX, handleY from "./selection.contract"
 use Toolbar, Tool, Kind, mover, red, medium, barHeight from "./toolbar.contract"
 
 shape Viewport
@@ -54,6 +54,8 @@ fn labelInset(): number = 8
 // Stills and the picture, until `forget`.
 fn folder(): string = "app:/tmp/freeze"
 fn picturePath(): string = `${folder()}/picture.png`
+// "nothing" while typing (a press only puts the text down), and outside the selection with marks to keep. Also sets the cursor.
+fn press(at: Zone, chosen: bool, tool: Kind, marked: bool, writing: bool): enum<"nothing", "select", "resize", "move", "write", "draw"> = writing ? "nothing" : not chosen ? "select" : at == "frame" ? "resize" : at == "inside" ? (tool.name == "move" ? "move" : tool.name == "text" ? "write" : "draw") : marked ? "nothing" : "select"
 
 style Label
   padding="2px 6px"
