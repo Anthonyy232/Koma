@@ -45,9 +45,10 @@ fn stillScale(still: ScreenCapture): number = match still.screen.clientRect { ca
 fn layout(left: number, top: number, width: number, height: number, ratio: number): string = `${left},${top} ${width}x${height} @${ratio}`
 fn textSize(size: number): number = size * 4 + 8
 fn textLine(): number = 1.3
-// The least the bar keeps from the display's edges, and its gap to the selection.
+// The least the bar keeps from the display's edges, its gap to the selection, and with no selection its rise over the display's foot.
 fn barMargin(): number = 8
 fn barGap(): number = 12
+fn barRise(): number = 64
 // How far the size label rises over the selection, or sits inside it.
 fn labelRise(): number = 26
 fn labelInset(): number = 8
@@ -148,7 +149,7 @@ component Koma
   derive barTop = roomY + barMargin()
   derive barFoot = roomY + roomH - barMargin() - barHeight()
   // Under the selection, else over it, else inside it, and on the display wherever the selection is; with no selection, at the foot of the display.
-  derive barY = not chosen ? roomY + roomH - barHeight() - 64 : clamp(y + h + barGap() <= barFoot ? y + h + barGap() : y - barGap() - barHeight() >= barTop ? y - barGap() - barHeight() : y + h - barGap() - barHeight(), barTop, barFoot)
+  derive barY = not chosen ? roomY + roomH - barHeight() - barRise() : clamp(y + h + barGap() <= barFoot ? y + h + barGap() : y - barGap() - barHeight() >= barTop ? y - barGap() - barHeight() : y + h - barGap() - barHeight(), barTop, barFoot)
   derive aim = press(zone(hx, hy, x, y, w, h), chosen, tool, marked, writing)
   derive cursor = aim == "resize" ? resizeCursor(edge(hx, x, x + w), edge(hy, y, y + h)) : aim == "move" ? "move" : aim == "write" ? "text" : aim == "nothing" ? "default" : "crosshair"
   // The size label sits over the selection, or inside it where the screen or the bar leaves no room.
