@@ -2,7 +2,8 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $exact = Join-Path $root 'vendor\exact'
-$commit = (Get-Content (Join-Path $root 'patches\exact.commit')).Trim()
+$commit = [regex]::Match((Get-Content -Raw (Join-Path $root 'exact.mjs')), 'const commit = "([0-9a-f]{40})"').Groups[1].Value
+if (-not $commit) { throw 'exact.mjs records no Exact commit' }
 
 # Windows PowerShell carries on past a failing native command.
 function Invoke-Native {

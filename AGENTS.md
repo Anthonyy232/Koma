@@ -28,7 +28,7 @@ A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark
 
 ## Koma
 
-- Exact is not in this repo. `scripts/setup.ps1` puts it in `vendor/exact` at the commit in `patches/exact.commit` with `patches/exact-overlay.patch` applied. The patch holds only what Exact lacks and Koma can't ship without (the overlay window); file the gap upstream rather than patching or working around the framework, and drop the patch when Exact has it. Remake the patch when the commit moves.
+- Exact is not in this repo. `scripts/setup.ps1` puts it in `vendor/exact` at the commit `exact.mjs` records, with `patches/exact-overlay.patch` applied. The patch holds only what Exact lacks and Koma can't ship without (the overlay window); file the gap upstream rather than patching or working around the framework, and drop the patch when Exact has it. To move the commit: check out the new one in `vendor/exact`, re-apply the patch and remake it (`git -C vendor/exact diff --output=../../patches/exact-overlay.patch`), then `bun exact.mjs update`, which records the checkout's commit.
 - Read `vendor/exact/docs/start-here.md` first; `contract-for-agents.md` and `agent-pitfalls.md` are lookup.
 - Build and test through `bun exact.mjs` (`windows`, `test windows`); it writes the Cargo workspace under `.exact/`, which `data/` joins. `tools/peek` is its own workspace.
 - Behaviour belongs in the `.contract` files. Rust does only what a contract can't, and `data/` has no platform code.
