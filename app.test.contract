@@ -293,6 +293,30 @@ test "while typing, a click on a colour leaves Enter to the text"
   expect state writing == false
   expect state marks.0.color == "#ffcc00"
 
+test "the arrow keys move the tool, the colour and the weight"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  type "Move" key "ArrowRight"
+  expect state tool.name == "pen"
+  type "Red" key "ArrowRight"
+  expect state color == "#ffcc00"
+  type "Medium" key "ArrowLeft"
+  expect state size == 2
+
+test "Tab stops once on the tools, the colours and the weights, at the one chosen"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Line"
+  tap "Green"
+  type "Green" key "Shift+Tab"
+  expect focused "Line"
+  type "Line" key "Tab"
+  expect focused "Green"
+  type "Green" key "Tab"
+  expect focused "Medium"
+
 test "Save writes a picture, named by the local time"
   clock +1
   clock data
