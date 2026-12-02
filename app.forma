@@ -13,7 +13,7 @@ theme
   hud.shadow: box-shadow = 0px 0px 0px 1px rgba(255, 255, 255, 0.16), 0px 12px 32px rgba(0, 0, 0, 0.45)
   hud.ring = rgba(255, 255, 255, 0.4)  scheme=fixed
   shade = rgba(0, 0, 0, 0.45)  scheme=fixed
-  // Cell radius plus the bar's padding: concentric corners.
   radius.cell: length = 8px
+  // Cell radius plus the bar's padding: concentric corners.
   radius.bar: length = 14px
   duration.quick = 120ms

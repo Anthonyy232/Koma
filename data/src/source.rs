@@ -16,7 +16,7 @@ use std::path::PathBuf;
 
 #[derive(Default)]
 pub struct Koma {
-    /// What pixelation reads, and the paths of the stills it was read from.
+    /// The paths of the stills pixelation read, and what it read from them.
     screen: Option<(Vec<String>, Screen)>,
     /// Set at activation, which comes before any capture.
     roots: Option<StorageRoots>,

@@ -18,7 +18,7 @@ pub struct Screen {
     cell: usize,
     width: usize,
     height: usize,
-    /// Physical pixels per point.
+    /// Pixels to a point.
     scale: f64,
     /// Per capture, so no two pixelate alike.
     grain: RandomState,

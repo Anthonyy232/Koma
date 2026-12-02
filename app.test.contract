@@ -481,7 +481,7 @@ test "the capture key starts the next capture clean"
   tap "Text"
   tap "stage" drag 0 0 from 100 100
   type "words" "Hi"
-  // Hidden: the nearest the driver comes to put away.
+  // Hidden: the nearest the driver comes to a window put away.
   prefer visibility-state hidden
   tap listed globalShortcuts "capture"
   clock data
