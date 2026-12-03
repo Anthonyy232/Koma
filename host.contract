@@ -22,4 +22,4 @@ fn linux(capture: string): Host = Host(os="linux", capture=capture,
 
 // As each host names its own screenshots.
 fn named(at: number, offset: number, host: Host): string = `Screenshot ${host.os == "linux" ? "from " : ""}${formatDate(at, offset, "iso")} ${host.os == "macos" ? "at " : ""}${formatTime(at, offset, "iso").replaceAll(":", between(host))}.png`
-fn between(host: Host): string = host.os == "macos" ? "." : host.os == "linux" ? "-" : ""
+fn between(host: Host): string = match host.os { case "windows" => "", case "macos" => ".", case "linux" => "-" }

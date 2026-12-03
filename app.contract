@@ -51,7 +51,7 @@ fn labelInset(): number = 8
 fn folder(): string = "app:/tmp/freeze"
 fn picturePath(): string = `${folder()}/picture.png`
 // While typing a press only puts the text down; outside the selection it keeps the marks.
-fn press(at: Zone, chosen: bool, tool: Kind, marked: bool, writing: bool): enum<"nothing", "select", "resize", "move", "write", "draw"> = writing ? "nothing" : not chosen ? "select" : at == "frame" ? "resize" : at == "inside" ? (tool.name == "move" ? "move" : tool.name == "text" ? "write" : "draw") : marked ? "nothing" : "select"
+fn press(at: Zone, chosen: bool, tool: Kind, marked: bool, writing: bool): enum<"nothing", "select", "resize", "move", "write", "draw"> = writing ? "nothing" : not chosen ? "select" : match at { case "outside" => marked ? "nothing" : "select", case "frame" => "resize", case "inside" => tool.name == "move" ? "move" : tool.name == "text" ? "write" : "draw" }
 
 style Label
   padding="2px 6px"
@@ -144,7 +144,7 @@ component Koma
   derive barFoot = roomY + roomH - barMargin() - barHeight()
   derive barY = not chosen ? roomY + roomH - barHeight() - barRise() : clamp(y + h + barGap() <= barFoot ? y + h + barGap() : y - barGap() - barHeight() >= barTop ? y - barGap() - barHeight() : y + h - barGap() - barHeight(), barTop, barFoot)
   derive aim = press(zone(hx, hy, x, y, w, h), chosen, tool, marked, writing)
-  derive cursor = aim == "resize" ? resizeCursor(edge(hx, x, x + w), edge(hy, y, y + h)) : aim == "move" ? "move" : aim == "write" ? "text" : aim == "nothing" ? "default" : "crosshair"
+  derive cursor = match aim { case "nothing" => "default", case "select" => "crosshair", case "resize" => resizeCursor(edge(hx, x, x + w), edge(hy, y, y + h)), case "move" => "move", case "write" => "text", case "draw" => "crosshair" }
   // Inside when the display's top or the bar takes the room above.
   derive labelOver = y - labelRise() >= roomY + 4 and barY > y
 
