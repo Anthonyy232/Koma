@@ -211,36 +211,38 @@ component Koma
     let does = press(zone(px, py, x, y, w, h), chosen, tool, marked, writing)
     if writing
       write()
-    if does == "select"
-      drag = "select"
-      chosen = false
-      undone = []
-      ax = px
-      ay = py
-      x = px
-      y = py
-      w = 0
-      h = 0
-    if does == "resize"
-      drag = "resize"
-      ex = edge(px, x, x + w)
-      ey = edge(py, y, y + h)
-      ox = x
-      oy = y
-      ow = w
-      oh = h
-    if does == "move"
-      drag = "move"
-      ax = px - x
-      ay = py - y
-    if does == "write"
-      writing = true
-      tx = px
-      ty = py
-      words = ""
-    if does == "draw"
-      drag = "draw"
-      draft = [Mark(tool=tool.name, color=color, size=size, x0=px, y0=py, x1=px, y1=py, path=[Point(x=px, y=py)], text="")]
+    match does
+      case "nothing"
+      case "select"
+        drag = "select"
+        chosen = false
+        undone = []
+        ax = px
+        ay = py
+        x = px
+        y = py
+        w = 0
+        h = 0
+      case "resize"
+        drag = "resize"
+        ex = edge(px, x, x + w)
+        ey = edge(py, y, y + h)
+        ox = x
+        oy = y
+        ow = w
+        oh = h
+      case "move"
+        drag = "move"
+        ax = px - x
+        ay = py - y
+      case "write"
+        writing = true
+        tx = px
+        ty = py
+        words = ""
+      case "draw"
+        drag = "draw"
+        draft = [Mark(tool=tool.name, color=color, size=size, x0=px, y0=py, x1=px, y1=py, path=[Point(x=px, y=py)], text="")]
 
   action move(e: PointerEvent)
     let px = snap(e.offsetX, scale)
@@ -249,46 +251,54 @@ component Koma
     let moved = px != hx or py != hy
     hx = px
     hy = py
-    if drag == "select"
-      x = min(ax, px)
-      y = min(ay, py)
-      w = mag(px - ax)
-      h = mag(py - ay)
-    if drag == "move"
-      x = clamp(px - ax, 0, viewport.width - w)
-      y = clamp(py - ay, 0, viewport.height - h)
-    if drag == "resize"
-      let left = ex == -1 ? px : ox
-      let right = ex == 1 ? px : ox + ow
-      let top = ey == -1 ? py : oy
-      let bottom = ey == 1 ? py : oy + oh
-      x = min(left, right)
-      y = min(top, bottom)
-      w = mag(right - left)
-      h = mag(bottom - top)
-    if drag == "draw" and moved
-      draft = draft.map(d => Mark(d, x1=px, y1=py, path=(d.tool == "pen" ? d.path.concat([Point(x=px, y=py)]) : d.path)))
+    match drag
+      case "idle"
+      case "select"
+        x = min(ax, px)
+        y = min(ay, py)
+        w = mag(px - ax)
+        h = mag(py - ay)
+      case "move"
+        x = clamp(px - ax, 0, viewport.width - w)
+        y = clamp(py - ay, 0, viewport.height - h)
+      case "resize"
+        let left = ex == -1 ? px : ox
+        let right = ex == 1 ? px : ox + ow
+        let top = ey == -1 ? py : oy
+        let bottom = ey == 1 ? py : oy + oh
+        x = min(left, right)
+        y = min(top, bottom)
+        w = mag(right - left)
+        h = mag(bottom - top)
+      case "draw"
+        if moved
+          draft = draft.map(d => Mark(d, x1=px, y1=py, path=(d.tool == "pen" ? d.path.concat([Point(x=px, y=py)]) : d.path)))
 
   action up
     // Too small to be meant.
     let small = w < 4 or h < 4
-    if drag == "resize" and small
-      x = ox
-      y = oy
-      w = ow
-      h = oh
-    else if drag == "select" and small
-      w = 0
-      h = 0
-    else if drag == "select"
-      chosen = true
-    if drag == "draw"
-      // A dot is meant only with a pen or a line; pixelation needs an area.
-      let kept = draft.filter(d => d.tool == "pen" or d.tool == "line" or (d.tool == "pixelate" ? d.x1 != d.x0 and d.y1 != d.y0 : d.x1 != d.x0 or d.y1 != d.y0))
-      if kept.length > 0
-        marks = marks.concat(kept)
-        undone = []
-      draft = []
+    match drag
+      case "idle"
+      case "select"
+        if small
+          w = 0
+          h = 0
+        else
+          chosen = true
+      case "move"
+      case "resize"
+        if small
+          x = ox
+          y = oy
+          w = ow
+          h = oh
+      case "draw"
+        // A dot is meant only with a pen or a line; pixelation needs an area.
+        let kept = draft.filter(d => d.tool == "pen" or d.tool == "line" or (d.tool == "pixelate" ? d.x1 != d.x0 and d.y1 != d.y0 : d.x1 != d.x0 or d.y1 != d.y0))
+        if kept.length > 0
+          marks = marks.concat(kept)
+          undone = []
+        draft = []
     drag = "idle"
     send pointer = getPointerPosition()
     // Else the placing press leaves nothing focused.
