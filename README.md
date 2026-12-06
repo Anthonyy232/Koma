@@ -28,7 +28,7 @@ npm ci && npx playwright install chromium
 node readme/build.cjs ../..
 ```
 
-The icon is `assets/logo.svg` at 256 px; Exact scales it to the smaller sizes.
+The icon is `assets/logo.svg` at 256 px; Exact scales it to the smaller sizes. `REGIONS` in the script names the part of a capture each picture shows: the hero and social preview show the whole 16:9 desktop, the feature panels and site a region of it, each whole on its stage with at least 40 px clear around it.
 
 Commit `social-preview.png` here and the changed images on `main`. GitHub has no API for the social preview: upload `social-preview.png` in the repository settings under Social preview.
 
@@ -41,7 +41,7 @@ Only when the interface changed. Koma pictures the real desktop, so the capture 
 node readme/capture.cjs ../.. [<left> <top>]
 ```
 
-`<left> <top>` is the primary display's top left within the whole desktop, in pixels: `0 0`, the default, unless a display sits to its left or above it (`2560 0` with a 2560 px wide display on the left). The primary display must be at least 1600x1000 points. The committed inputs were taken at 125% scale, so they are 2000x1250; pixelation's noise differs on every capture, so a new capture never matches the last one pixel for pixel.
+`<left> <top>` is the primary display's top left within the whole desktop, in pixels: `0 0`, the default, unless a display sits to its left or above it (`2560 0` with a 2560 px wide display on the left). The primary display must be at least 1600x1000 points. The committed inputs were taken at 125% scale, so they are 2000x1250: the hero shows them at 2 image pixels a CSS pixel and the panels at their own pixels, never enlarged. Capturing at another scale means setting `PX` in the build script to match. Pixelation's noise differs on every capture, so a new capture never matches the last one pixel for pixel.
 
 ## Release banners
 

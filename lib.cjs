@@ -20,11 +20,13 @@ function komaCheckout(arg) {
 // A single raster thread keeps two builds identical to the pixel.
 const launch = () => chromium.launch({ args: ['--num-raster-threads=1'] });
 
+// Without a height, as tall as the page.
 async function render(browser, html, file, { width, height, scale = 1, transparent = false }) {
-  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
+  const page = await browser.newPage({ viewport: { width, height: height ?? 100 }, deviceScaleFactor: scale });
   await page.setContent(html, { waitUntil: 'load' });
   await page.evaluate(() => Promise.all([...document.fonts].map(face => face.load())));
   await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())));
+  if (!height) await page.setViewportSize({ width, height: await page.evaluate(() => document.body.scrollHeight) });
   const png = await page.screenshot({ path: file, omitBackground: transparent });
   await page.close();
   return png;
