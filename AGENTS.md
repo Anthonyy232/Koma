@@ -1,6 +1,6 @@
 # Working on Koma
 
-A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark it up, and copy or save it. Written in Exact contract files, with Rust for the pixels. It reaches people as a single `Koma.exe` on GitHub Releases; `scripts/setup.ps1` prepares a checkout to build.
+A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark it up, and copy or save it. Written in Exact contract files, with Rust for the pixels. It reaches people as a single `Koma.exe` on GitHub Releases.
 
 ## Code
 
@@ -44,6 +44,7 @@ A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark
 ## Docs
 
 - README is for users: what it does, how to get it, how to use it. No internals, no agent instructions.
+- The website in `site/` says what the README says; keep them in step.
 - This file is for agents: only what can't be found quickly in the code.
 - No meta docs in the repo (notes, audits, plans, reports).
 - Generated images are built from the orphan `media` branch; its README has the steps.
