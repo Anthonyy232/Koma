@@ -83,11 +83,10 @@ header nav a:hover { color: var(--ink); }
 .hero .lede { max-width: 34rem; margin: 24px auto 0; color: var(--muted); font-size: clamp(1.0625rem, 2vw, 1.25rem); line-height: 1.45; text-wrap: balance; }
 .hero .actions { justify-content: center; margin-top: 32px; }
 .hero .stage {
-  display: flex; justify-content: center; align-items: flex-start;
-  height: clamp(220px, 46vw, 520px);
+  display: grid; place-items: center;
   margin-top: clamp(40px, 6vw, 64px);
-  padding: clamp(28px, 5vw, 48px) 24px 0;
-  border-radius: 24px 24px 0 0;
+  padding: clamp(20px, 5vw, 56px);
+  border-radius: 20px;
 }
 .hero .shot { width: min(920px, 100%); }
 
@@ -96,12 +95,7 @@ header nav a:hover { color: var(--ink); }
 .num { color: var(--muted); font: 500 0.9375rem var(--mono); }
 .feature h2, .install h2, .more h2 { margin-top: 14px; font-size: clamp(2.5rem, 6vw, 4rem); line-height: 1.02; }
 .feature p { margin-top: 20px; color: var(--muted); font-size: 1.125rem; }
-.feature .stage { display: flex; justify-content: center; align-items: flex-start; aspect-ratio: 1.12; padding-top: 9%; border-radius: 20px; }
-.feature .stage img { width: 58%; }
-.feature .stage.corner { justify-content: flex-start; padding-left: 9%; }
-.feature .stage.corner img { width: 120%; max-width: none; }
-.feature .stage.middle { align-items: center; aspect-ratio: 1.8; padding-top: 0; }
-.feature .stage.middle img { width: 84%; }
+.feature .stage { display: grid; place-items: center; min-height: 360px; padding: clamp(28px, 8%, 56px); border-radius: 20px; }
 
 .keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 30px 0 0; padding: 0; list-style: none; font-size: 0.9375rem; color: var(--muted); }
 .keys li.full { grid-column: 1 / -1; }
@@ -126,8 +120,6 @@ footer a { color: inherit; }
 @media (max-width: 760px) {
   header nav a:not(.keep) { display: none; }
   .feature, .install .cols, .more ul { grid-template-columns: minmax(0, 1fr); }
-  .feature .stage:not(.middle) { aspect-ratio: 1; }
-  .feature .stage img { width: 72%; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
