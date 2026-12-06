@@ -55,7 +55,7 @@ The toolbar has six colours (red, yellow, green, blue, black and white) and thre
   <img src=".github/readme/feature-pixelate-light.png" alt="03. Hidden for good. A door code and a Wi-Fi password covered by pixelated blocks.">
 </picture>
 
-Ordinary pixelation can be undone: pixelate guesses until one matches. Koma colours each block from an area much wider than a letter and adds a little random noise that differs on every capture, so what was underneath can't be worked back out.
+Ordinary pixelation can be reversed by pixelating guesses until one matches. Koma colours each block from an area much wider than a letter and adds noise that differs on every capture, so what was underneath can't be worked back out.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/feature-deliver-dark.png">
@@ -91,7 +91,7 @@ scripts\setup.ps1
 bun exact.mjs windows --release
 ```
 
-`setup.ps1` fetches [Exact](https://github.com/expo/exact), the framework Koma is written in, at the commit Koma pins, and applies Koma's patch to it. The program is built to `dist-windows\Koma.exe`. `scripts\check.ps1` runs the tests, the formatter and the lints.
+`setup.ps1` fetches [Exact](https://github.com/expo/exact), the framework Koma is written in. The program is built to `dist-windows\Koma.exe`.
 
 ## Contributing
 
