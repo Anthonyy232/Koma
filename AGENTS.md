@@ -1,6 +1,6 @@
 # Working on Koma
 
-A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark it up, and copy or save it. The interface is Exact contract files, with Rust for the pixels; Exact generates the Windows host from `app.json`. It reaches people as a single `Koma.exe` on GitHub Releases. `scripts/setup.ps1` fetches the Exact checkout it builds against.
+A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark it up, and copy or save it. Written in Exact contract files, with Rust for the pixels. It reaches people as a single `Koma.exe` on GitHub Releases; `scripts/setup.ps1` prepares a checkout to build.
 
 ## Code
 
@@ -28,14 +28,11 @@ A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark
 
 ## Koma
 
-- Exact is not in this repo. `scripts/setup.ps1` puts it in `vendor/exact` at the commit `exact.mjs` records, with `patches/exact-overlay.patch` applied. The patch holds only what Exact lacks and Koma can't ship without (the overlay window); file the gap upstream rather than patching or working around the framework, and drop the patch when Exact has it. To move the commit: check out the new one in `vendor/exact`, re-apply the patch and remake it (`git -C vendor/exact diff --output=../../patches/exact-overlay.patch`), then `bun exact.mjs update`, which records the checkout's commit.
-- Read `vendor/exact/docs/start-here.md` first; `contract-for-agents.md` and `agent-pitfalls.md` are lookup.
-- Build and test through `bun exact.mjs` (`windows`, `test windows`); it writes the Cargo workspace under `.exact/`, which `data/` joins. `tools/peek` is its own workspace.
-- Behaviour belongs in the `.contract` files. Rust does only what a contract can't, and `data/` has no platform code.
+- Exact, the framework, is not in this repo: setup fetches the commit Koma pins and applies one patch for what Exact lacks (the overlay window). Keep the patch to that and file other gaps upstream rather than patching or working around the framework; remake the patch whenever the pinned commit moves.
+- Behaviour belongs in the contract files. Rust does only what a contract can't, and the data module has no platform code.
 - The contract tests run headless: they can't see the overlay, a capture ending or the real clipboard. Check those on the real desktop with `tools/peek`.
+- What differs by host is modelled for Mac and Linux too, though only Windows ships yet: keep it.
 - Koma pictures whatever is on screen. Run it over invented content when capturing for docs, never the owner's windows.
-- `site/` is the project website. It is not part of the program.
-- The app id is the key to its storage and login item: never change it.
 
 ## Done means
 
@@ -49,7 +46,7 @@ A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark
 - README is for users: what it does, how to get it, how to use it. No internals, no agent instructions.
 - This file is for agents: only what can't be found quickly in the code.
 - No meta docs in the repo (notes, audits, plans, reports).
-- Generated images, the app icon among them, are built from the orphan `media` branch; its README has the steps.
+- Generated images are built from the orphan `media` branch; its README has the steps.
 
 ## Git
 
@@ -70,7 +67,7 @@ A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark
 - Title `Koma X.Y.Z`.
 - Notes: banner image first, then `### New`, `### Improved`, `### Fixed` (only those that apply). One line per change, written for users; no internals, dependency lists or test counts. End with the install link(s) and the full changelog link.
 - Banner: built and hosted on the `media` branch; reference its raw URL.
-- The tag makes CI build `Koma.exe` and attach it to that version's release, drafting one if there is none. Publishing a draft creates the tag. The README links to that file name: never rename it.
+- The tag makes CI build `Koma.exe` and attach it to that version's release, drafting one if there is none. Publishing a draft creates the tag. The README links to that file name, and the app id keys Koma's storage and login item: never change either.
 
 ## Agents
 
