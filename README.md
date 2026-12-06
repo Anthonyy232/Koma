@@ -4,9 +4,15 @@
 </picture>
 
 <p align="center">
-  <a href="https://github.com/Anthonyy232/Koma/releases/latest/download/Koma.exe"><b>Download Koma for Windows</b></a>
-  &nbsp;·&nbsp;
-  <a href="https://anthonyy232.github.io/Koma/"><b>Website</b></a>
+  <a href="https://github.com/Anthonyy232/Koma/releases/latest"><img src="https://img.shields.io/github/v/release/Anthonyy232/Koma?style=flat-square" alt="Latest release"></a>
+  <a href="https://github.com/Anthonyy232/Koma/releases"><img src="https://img.shields.io/github/downloads/Anthonyy232/Koma/total?style=flat-square" alt="Total downloads"></a>
+  <a href="https://github.com/Anthonyy232/Koma/actions/workflows/checks.yml"><img src="https://img.shields.io/github/actions/workflow/status/Anthonyy232/Koma/checks.yml?style=flat-square&label=CI" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Anthonyy232/Koma?style=flat-square" alt="License"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Anthonyy232/Koma/releases/latest/download/Koma.exe"><img src="https://img.shields.io/badge/Download%20Koma.exe-111111?style=for-the-badge&logo=github&logoColor=white" alt="Download Koma.exe"></a>
+  <a href="https://anthonyy232.github.io/Koma/"><img src="https://img.shields.io/badge/Website-111111?style=for-the-badge" alt="Website"></a>
 </p>
 
 <picture>
