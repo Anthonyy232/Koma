@@ -1,8 +1,8 @@
 diff --git a/contract/cli/src/manifest.rs b/contract/cli/src/manifest.rs
-index 244bfa5e..524aefb7 100644
+index 98512855..4e4b14a8 100644
 --- a/contract/cli/src/manifest.rs
 +++ b/contract/cli/src/manifest.rs
-@@ -264,7 +264,7 @@ impl Manifest {
+@@ -293,7 +293,7 @@ impl Manifest {
  
      /// `host.windows.window` as the Rust expression of the
      /// `exact_windows::Window` the app opens in: the fields it names, the
@@ -11,7 +11,7 @@ index 244bfa5e..524aefb7 100644
      /// Clippy's `needless_update` would flag in the generated entry).
      pub fn windows_window(&self) -> Result<String, String> {
          let window = self.host("windows");
-@@ -297,7 +297,14 @@ impl Manifest {
+@@ -326,7 +326,14 @@ impl Manifest {
              fields.push_str(&format!("keep_running: {keep}, "));
              named += 1;
          }
@@ -27,6 +27,20 @@ index 244bfa5e..524aefb7 100644
              "..exact_windows::Window::default() "
          } else {
              ""
+@@ -1099,11 +1106,12 @@ mod windows_tests {
+         );
+         let all = manifest(serde_json::json!({"host": {"windows": {"window": {
+             "width": 1100, "height": 760, "minWidth": 360, "minHeight": 500, "keepRunning": true,
++            "overlay": true,
+         }}}}));
+         assert_eq!(
+             all.windows_window().unwrap(),
+             "exact_windows::Window { width: 1100.0_f32, height: 760.0_f32, min_width: 360.0_f32, \
+-             min_height: 500.0_f32, keep_running: true, }"
++             min_height: 500.0_f32, keep_running: true, overlay: true, }"
+         );
+         let kept =
+             manifest(serde_json::json!({"host": {"windows": {"window": {"keepRunning": true}}}}));
 diff --git a/host/ink/src/device/d3d11/composition.rs b/host/ink/src/device/d3d11/composition.rs
 index b461e2ed..53a3c39f 100644
 --- a/host/ink/src/device/d3d11/composition.rs
@@ -45,7 +59,7 @@ index b461e2ed..53a3c39f 100644
          let backdrop = DWMSBT_MAINWINDOW;
          optional_backdrop(
 diff --git a/host/windows/src/appearance.rs b/host/windows/src/appearance.rs
-index e927b3a5..c377c2c6 100644
+index 07811b24..42684d97 100644
 --- a/host/windows/src/appearance.rs
 +++ b/host/windows/src/appearance.rs
 @@ -22,10 +22,10 @@ use windows_sys::Win32::{
@@ -63,7 +77,7 @@ index e927b3a5..c377c2c6 100644
          },
      },
  };
-@@ -177,6 +177,11 @@ unsafe extern "system" fn changed(
+@@ -181,6 +181,11 @@ unsafe extern "system" fn changed(
              // https://learn.microsoft.com/windows/win32/sysinfo/wm-timechange
              // https://learn.microsoft.com/windows/win32/power/pbt-apmresumeautomatic
              PostMessageW(window, WM_NULL, 0, 0);
@@ -76,10 +90,10 @@ index e927b3a5..c377c2c6 100644
          DefSubclassProc(window, message, wparam, lparam)
      }
 diff --git a/host/windows/src/lib.rs b/host/windows/src/lib.rs
-index 6cc768d9..b636f55f 100644
+index 2181b17f..1e4a595d 100644
 --- a/host/windows/src/lib.rs
 +++ b/host/windows/src/lib.rs
-@@ -92,6 +92,11 @@ pub struct Window {
+@@ -98,6 +98,11 @@ pub struct Window {
      /// Closing it hides it and the app keeps running (`keepRunning`, LLP
      /// 1133.025 D4); otherwise the app ends with it.
      pub keep_running: bool,
@@ -91,7 +105,7 @@ index 6cc768d9..b636f55f 100644
  }
  
  impl Default for Window {
-@@ -102,6 +107,7 @@ impl Default for Window {
+@@ -108,6 +113,7 @@ impl Default for Window {
              min_width: 0.0,
              min_height: 0.0,
              keep_running: false,
@@ -100,7 +114,7 @@ index 6cc768d9..b636f55f 100644
      }
  }
 diff --git a/host/windows/src/placement.rs b/host/windows/src/placement.rs
-index c8452932..c5bb3f8a 100644
+index 5131e0fc..342d616b 100644
 --- a/host/windows/src/placement.rs
 +++ b/host/windows/src/placement.rs
 @@ -48,6 +48,9 @@ pub(crate) enum State {
@@ -143,7 +157,7 @@ index c8452932..c5bb3f8a 100644
      }
      // winit's arithmetic: to logical pixels at the old scale, then to
      // physical ones at the new.
-@@ -134,7 +138,7 @@ fn fit_rect(rect: Rect, work: Rect, minimum: (i32, i32)) -> Rect {
+@@ -134,7 +138,7 @@ pub(crate) fn fit_rect(rect: Rect, work: Rect, minimum: (i32, i32)) -> Rect {
  }
  
  #[cfg(windows)]
@@ -229,10 +243,10 @@ index c8452932..c5bb3f8a 100644
          }
          let Some((bounds, _)) = monitor(hwnd) else {
 diff --git a/host/windows/src/window.rs b/host/windows/src/window.rs
-index dc2b3cf4..b78186b7 100644
+index fdc28d0d..7c8472b0 100644
 --- a/host/windows/src/window.rs
 +++ b/host/windows/src/window.rs
-@@ -45,6 +45,7 @@ struct App<D: DataSource> {
+@@ -46,6 +46,7 @@ struct App<D: DataSource> {
      name: String,
      title: WindowTitle,
      min_size: (f32, f32),
@@ -240,7 +254,7 @@ index dc2b3cf4..b78186b7 100644
      config: Config,
      titlebar: Option<titlebar::TitleBar>,
      own_app: std::rc::Weak<std::cell::RefCell<App<D>>>,
-@@ -316,6 +317,7 @@ pub(super) fn run<D: DataSource + Default + 'static, const DEVELOPMENT: bool>(
+@@ -334,6 +335,7 @@ pub(super) fn run<D: DataSource + Default + 'static, const DEVELOPMENT: bool>(
          name: name.to_owned(),
          title: WindowTitle::default(),
          min_size: (opening.min_width, opening.min_height),
@@ -248,20 +262,26 @@ index dc2b3cf4..b78186b7 100644
          config,
          titlebar: None,
          own_app: Default::default(),
-@@ -455,7 +457,7 @@ impl<D: DataSource + Default + 'static> App<D> {
+@@ -476,7 +478,10 @@ impl<D: DataSource + Default + 'static> App<D> {
              if let Some(window) = &self.window {
                  // Winit has applied its DPI size by the next redraw. It preserves
                  // logical size even when that puts content below the desktop.
--                if crate::placement::fit(window, self.min_size) {
-+                if !self.overlay && crate::placement::fit(window, self.min_size) {
+-                if !self.fullscreen.confirmed() && crate::placement::fit(window, self.min_size) {
++                if !self.overlay
++                    && !self.fullscreen.confirmed()
++                    && crate::placement::fit(window, self.min_size)
++                {
                      self.resized();
                  }
              }
-@@ -930,8 +932,19 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
-             return;
-         }
+@@ -921,18 +926,28 @@ impl<D: DataSource + Default + 'static> App<D> {
          boot_phase("resumed");
+         let frame_probe = self.frame_limit.is_some()
+             && std::env::var_os("EXACT_AGENT_WINDOW_FULLSCREEN").is_some();
+-        self.fullscreen.exclude_probe(frame_probe);
 -        let window = match events.create_window(
++        // An overlay covers every display itself; full screen's single-monitor frame would undo it.
++        self.fullscreen.exclude_probe(frame_probe || self.overlay);
 +        let placed = if self.overlay {
 +            Window::default_attributes()
 +                .with_decorations(false)
@@ -278,18 +298,17 @@ index dc2b3cf4..b78186b7 100644
                  .with_no_redirection_bitmap(self.direct)
                  .with_visible(false)
                  .with_drag_and_drop(false)
-@@ -942,9 +955,7 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
-                     (self.frame_limit.is_some()
-                         && std::env::var_os("EXACT_AGENT_WINDOW_FULLSCREEN").is_some())
-                     .then_some(Fullscreen::Borderless(None)),
--                )
+                 .with_title(&self.name)
+                 .with_window_icon(crate::icon::small())
+                 .with_taskbar_icon(crate::icon::large())
+-                .with_fullscreen(frame_probe.then_some(Fullscreen::Borderless(None)))
 -                .with_inner_size(LogicalSize::new(self.config.size.0, self.config.size.1))
 -                .with_min_inner_size(LogicalSize::new(self.min_size.0, self.min_size.1)),
-+                ),
++                .with_fullscreen(frame_probe.then_some(Fullscreen::Borderless(None))),
          ) {
              Ok(value) => Rc::new(value),
              Err(e) => {
-@@ -953,7 +964,11 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
+@@ -941,7 +956,11 @@ impl<D: DataSource + Default + 'static> App<D> {
              }
          };
          boot_phase("window-created");
@@ -302,9 +321,9 @@ index dc2b3cf4..b78186b7 100644
          self.accessibility = Some(crate::accessibility::Access::new(
              events,
              &window,
-@@ -1210,7 +1225,15 @@ impl<D: DataSource + Default + 'static> ApplicationHandler<crate::accessibility:
-         ) {
-             self.observe_monitor();
+@@ -1148,7 +1167,15 @@ impl<D: DataSource + Default + 'static> App<D> {
+         if matches!(event, WindowEvent::Moved(_) | WindowEvent::Focused(_)) {
+             self.sync_fullscreen(None, crate::fullscreen::UpdateSource::External);
          }
 -        if matches!(event, WindowEvent::ScaleFactorChanged { .. }) {
 +        if let WindowEvent::ScaleFactorChanged {
@@ -320,10 +339,10 @@ index dc2b3cf4..b78186b7 100644
              // its new scale with the old extent can clamp a list's scroll
              // position against a viewport that will never be shown.
 diff --git a/host/windows/src/window/lifecycle.rs b/host/windows/src/window/lifecycle.rs
-index d2ff961f..eae7f067 100644
+index e13c64a0..c04790ce 100644
 --- a/host/windows/src/window/lifecycle.rs
 +++ b/host/windows/src/window/lifecycle.rs
-@@ -308,6 +308,10 @@ impl<D: DataSource + Default + 'static> App<D> {
+@@ -314,6 +314,10 @@ impl<D: DataSource + Default + 'static> App<D> {
              if self.pending_show.is_none() {
                  window.set_visible(true);
              }
@@ -331,14 +350,14 @@ index d2ff961f..eae7f067 100644
 +                // After the displays change, Windows puts a hidden window back on one of them as it is shown.
 +                crate::placement::cover(&window);
 +            }
+             // Restore the saved placement while DWM still conceals this first frame.
+             self.sync_fullscreen(None, crate::fullscreen::UpdateSource::Command);
              // A page put away comes back (`pageshow` with `persisted`); a
-             // hidden launch's window shows for the first time, no restore.
-             self.tell_page(|page| {
 diff --git a/host/windows/src/window/tests.rs b/host/windows/src/window/tests.rs
-index fe1cd761..b83baae4 100644
+index 0faa96bf..469cf2a8 100644
 --- a/host/windows/src/window/tests.rs
 +++ b/host/windows/src/window/tests.rs
-@@ -135,6 +135,7 @@ fn direct_window_blinks_without_a_softbuffer_surface() {
+@@ -138,6 +138,7 @@ fn direct_window_blinks_without_a_softbuffer_surface() {
          name: "Ink caret regression".into(),
          title: WindowTitle::default(),
          min_size: (1., 1.),
@@ -346,7 +365,7 @@ index fe1cd761..b83baae4 100644
          config: Config::from_env(&plan, ""),
          titlebar: None,
          own_app: Default::default(),
-@@ -603,6 +604,7 @@ fn test_app<D: DataSource>(
+@@ -637,6 +638,7 @@ fn test_app<D: DataSource>(
          name: "Frame scheduling regression".into(),
          title: WindowTitle::default(),
          min_size: (1., 1.),
@@ -355,10 +374,10 @@ index fe1cd761..b83baae4 100644
          titlebar: None,
          own_app: Default::default(),
 diff --git a/scripts/app.schema.json b/scripts/app.schema.json
-index 313a8904..0bf6844c 100644
+index 36b5de20..b866ac92 100644
 --- a/scripts/app.schema.json
 +++ b/scripts/app.schema.json
-@@ -1204,7 +1204,8 @@
+@@ -1209,7 +1209,8 @@
                  "height": { "type": "number", "minimum": 1, "maximum": 16384 },
                  "minWidth": { "type": "number", "minimum": 1, "maximum": 16384 },
                  "minHeight": { "type": "number", "minimum": 1, "maximum": 16384 },
