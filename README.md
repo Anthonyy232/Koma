@@ -83,22 +83,9 @@ It lives in the notification area. Its menu there has **Start at login** and **E
 
 Windows keeps PrtSc for its own Snipping Tool until you tell it otherwise, and Koma says so when that happens. In Windows Settings, go to **Accessibility**, then **Keyboard**, and turn off **Use the Print screen key to open screen capture**. If another app holds the key, Koma tells you that too.
 
-## Building from source
+## Feedback
 
-You need git, [rustup](https://rustup.rs), [Bun](https://bun.sh) 1.4.2, and Visual Studio's C++ build tools with the Windows SDK. In PowerShell:
-
-```powershell
-scripts\setup.ps1
-bun exact.mjs windows --release
-```
-
-`setup.ps1` fetches [Exact](https://github.com/expo/exact), the framework Koma is written in. The program is built to `dist-windows\Koma.exe`.
-
-## Contributing
-
-Contributions are welcome. Report bugs in [issues](https://github.com/Anthonyy232/Koma/issues), suggest features in [Discussions](https://github.com/Anthonyy232/Koma/discussions), and read [AGENTS.md](AGENTS.md) before opening a pull request.
-
-If Koma is useful to you, you can support it through [GitHub Sponsors](https://github.com/sponsors/Anthonyy232).
+Report bugs in [issues](https://github.com/Anthonyy232/Koma/issues) and suggest features in [Discussions](https://github.com/Anthonyy232/Koma/discussions).
 
 ## License
 

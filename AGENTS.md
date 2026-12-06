@@ -2,6 +2,17 @@
 
 A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark it up, and copy or save it. Written in Exact contract files, with Rust for the pixels. It reaches people as a single `Koma.exe` on GitHub Releases.
 
+## Building
+
+You need git, [rustup](https://rustup.rs), [Bun](https://bun.sh) 1.4.2, and Visual Studio's C++ build tools with the Windows SDK. In PowerShell:
+
+```powershell
+scripts\setup.ps1
+bun exact.mjs windows --release
+```
+
+`setup.ps1` fetches [Exact](https://github.com/expo/exact), the framework Koma is written in. The program is built to `dist-windows\Koma.exe`.
+
 ## Code
 
 - Simple and direct. No speculative abstractions, options or extension points.
@@ -43,9 +54,10 @@ A screenshot tool for Windows: PrtSc freezes the desktop, you drag an area, mark
 
 ## Docs
 
-- README is for users: what it does, how to get it, how to use it. No internals, no agent instructions.
+- README is for users: what it does, how to get it, how to use it. No building, contributing, internals or agent instructions; those live here.
 - The website in `site/` says what the README says; keep them in step.
-- This file is for agents: only what can't be found quickly in the code.
+- This file is for developers and agents: how to build, and what can't be found quickly in the code.
+- Each project stands alone: never mention, link or depend on the owner's other projects except as an ordinary published package.
 - No meta docs in the repo (notes, audits, plans, reports).
 - Generated images are built from the orphan `media` branch; its README has the steps.
 
