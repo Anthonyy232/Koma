@@ -20,7 +20,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # check-commits reads the commits since the base.
           fetch-depth: 0
       - uses: ./.github/actions/setup
       - run: scripts/check.ps1

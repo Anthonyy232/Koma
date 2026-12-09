@@ -12,27 +12,34 @@ use exact_runner::{
 use serde_json::json;
 use std::path::PathBuf;
 
+struct ScreenRead {
+    still_paths: Vec<String>,
+    screen: Screen,
+}
+
 #[derive(Default)]
 pub struct Koma {
-    /// The paths of the stills pixelation read, and what it read from them.
-    screen: Option<(Vec<String>, Screen)>,
+    screen: Option<ScreenRead>,
     /// Set at activation, which comes before any capture.
     roots: Option<StorageRoots>,
 }
 
 impl Koma {
-    /// `scale` follows from `stills`, so their paths are key enough.
     fn screen(&mut self, stills: &[ScreenCapture], scale: f64) -> Result<&Screen, DrawError> {
         let paths: Vec<_> = stills.iter().map(|still| still.path.clone()).collect();
         let screen = match self.screen.take() {
-            Some((read, screen)) if read == paths => screen,
+            Some(read) if read.still_paths == paths => read.screen,
             _ => {
                 let roots = self.roots.as_ref().expect("the host sets the roots");
                 Screen::read(stills, roots, scale)
                     .map_err(|error| DrawError::Message(error.to_string()))?
             }
         };
-        Ok(&self.screen.insert((paths, screen)).1)
+        let read = self.screen.insert(ScreenRead {
+            still_paths: paths,
+            screen,
+        });
+        Ok(&read.screen)
     }
 }
 
@@ -131,7 +138,6 @@ fs.write screenshots:/"
                 Ok(Answer::Later(storage::request("fs.copyFile", copy)))
             }
             ("forget", [folder]) => {
-                // No summed copy of the desktop outlives its files.
                 self.screen = None;
                 Ok(Answer::Later(storage::request(
                     "fs.rm",
@@ -169,7 +175,6 @@ mod tests {
     use exact_runner::exact_canvas::list::{self, Op};
     use std::{fs, path::Path};
 
-    /// A 12 px black still at `app:/tmp/black.png`, with `scratch` as the temporary root.
     fn black(scratch: &Path) -> ScreenCapture {
         fs::create_dir_all(scratch).unwrap();
         let mut encoder =
@@ -208,7 +213,6 @@ mod tests {
         };
         koma.screen(&black, 1.0).unwrap();
         fs::remove_dir_all(&scratch).unwrap();
-        // Files gone: only what was read can answer.
         assert!(koma.screen(&black, 1.0).is_ok());
         assert!(koma.screen(&other, 1.0).is_err());
     }

@@ -1,4 +1,3 @@
-# The repo's rules that a machine can check. The commit rules are in .githooks.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $failures = @()
@@ -21,8 +20,9 @@ try {
     $failures += git grep -n -E 'sleep\(' -- data '*.test.contract' |
         ForEach-Object { "${_}: a test that sleeps" }
 
-    # Koma's storage and login item are keyed by the id; the README and the site link to the file by name.
-    if ((Get-Content -Raw app.json | ConvertFrom-Json).app.id -ne 'com.anthonyla.koma') { $failures += 'app.json: the app id must stay com.anthonyla.koma' }
+    $app = (Get-Content -Raw app.json | ConvertFrom-Json).app
+    if ($app.id -ne 'com.anthonyla.koma') { $failures += 'app.json: the app id must stay com.anthonyla.koma' }
+    if ($app.name -cne 'Koma') { $failures += 'app.json: the app name must stay Koma, which names Koma.exe' }
     $download = 'releases/latest/download/Koma.exe'
     foreach ($file in 'README.md', 'site/index.html') {
         if (-not (Select-String -Quiet -SimpleMatch $download $file)) { $failures += "${file}: no link to $download" }
