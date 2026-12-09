@@ -1,22 +1,3 @@
-//! Drives Koma on the real desktop and looks at the result.
-//!
-//!   peek run:dist-windows/Koma.exe wait:1500 drag:300,300,900,700 shot:out.png key:escape kill
-//!
-//!   run:<exe>[,<arg>...]   launch; while Koma runs, hands over to it and ends
-//!   wait:<ms>
-//!   move:x,y  click:x,y  drag:x,y,x2,y2
-//!   key:<chord>            ctrl, shift, escape, enter, tab, left, right, printscreen or one letter or digit, joined by +
-//!   text:<text>
-//!   global:<chord>         a key chord sent to whatever has the keyboard
-//!   shot:<path>[@x,y,w,h]  the desktop, or a crop of it, as a PNG
-//!   clip:<path>            the clipboard's PNG
-//!   exit                   wait for Koma to end and print its exit code
-//!   kill
-//!
-//! Steps run in order. Input goes only to Koma: keys while its window has the keyboard, the
-//! pointer only onto its window, at physical pixels from that window's top left. A `shot` crop
-//! is in the desktop's pixels. `global` is the exception. A refused step stops Koma and exits 2.
-
 use std::{fs::File, io::BufWriter, process::Child, thread::sleep, time::Duration};
 use windows_sys::Win32::{
     Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT},
@@ -43,12 +24,35 @@ use windows_sys::Win32::{
     },
 };
 
+const USAGE: &str = r"Drives Koma on the real desktop and looks at the result.
+
+  peek run:dist-windows/Koma.exe wait:1500 drag:300,300,900,700 shot:out.png key:escape kill
+
+  run:<exe>[,<arg>...]   launch; while Koma runs, hands over to it and ends
+  wait:<ms>
+  move:x,y  click:x,y  drag:x,y,x2,y2
+  key:<chord>            ctrl, shift, escape, enter, tab, left, right, printscreen or one letter or digit, joined by +
+  text:<text>
+  global:<chord>         a key chord sent to whatever has the keyboard
+  shot:<path>[@x,y,w,h]  the desktop, or a crop of it, as a PNG
+  clip:<path>            the clipboard's PNG
+  exit                   wait for Koma to end and print its exit code
+  kill
+
+Steps run in order. Input goes only to Koma: keys while its window has the keyboard, the
+pointer only onto its window, at physical pixels from that window's top left. A `shot` crop
+is in the desktop's pixels. `global` is the exception. A refused step stops Koma and exits 2.
+";
+
 fn main() {
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    if std::env::args().len() < 2 {
+        print!("{USAGE}");
+        return;
+    }
     let mut child: Option<Child> = None;
     for step in std::env::args().skip(1) {
         let (verb, rest) = step.split_once(':').unwrap_or((&step, ""));
-        // Stop Koma: left running, it may hold its overlay over the desktop.
         if let Err(why) = perform(verb, rest, &mut child) {
             eprintln!("peek: {verb}: {why}");
             if let Some(child) = child.as_mut() {
@@ -64,7 +68,6 @@ fn perform(verb: &str, rest: &str, child: &mut Option<Child>) -> Result<(), Stri
         "run" => {
             let mut parts = rest.split(',');
             let exe = parts.next().unwrap();
-            // Not by the handle alone: Koma may have ended by itself.
             let running = match child {
                 Some(koma) => koma.try_wait().map_err(|why| why.to_string())?.is_none(),
                 None => false,
@@ -90,7 +93,6 @@ fn perform(verb: &str, rest: &str, child: &mut Option<Child>) -> Result<(), Stri
                 Some((path, crop)) => {
                     let [x, y, width, height] = numbers(crop)?;
                     let d = desktop();
-                    // Subtracted, not added: no overflow.
                     if !(x >= d.x
                         && y >= d.y
                         && width > 0
@@ -102,7 +104,7 @@ fn perform(verb: &str, rest: &str, child: &mut Option<Child>) -> Result<(), Stri
                     }
                     (
                         path,
-                        Rect {
+                        PixelRect {
                             x,
                             y,
                             width,
@@ -245,7 +247,7 @@ fn koma() -> HWND {
 }
 
 fn pointer(x: i32, y: i32, flags: u32) {
-    let Rect {
+    let PixelRect {
         x: left,
         y: top,
         width,
@@ -349,17 +351,16 @@ fn clipboard_png(path: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// A rectangle of the virtual desktop, in physical pixels.
-struct Rect {
+struct PixelRect {
     x: i32,
     y: i32,
     width: i32,
     height: i32,
 }
 
-fn desktop() -> Rect {
+fn desktop() -> PixelRect {
     unsafe {
-        Rect {
+        PixelRect {
             x: GetSystemMetrics(SM_XVIRTUALSCREEN),
             y: GetSystemMetrics(SM_YVIRTUALSCREEN),
             width: GetSystemMetrics(SM_CXVIRTUALSCREEN),
@@ -369,7 +370,7 @@ fn desktop() -> Rect {
 }
 
 /// BGRA rows, top first; the alpha means nothing.
-fn capture(rect: Rect) -> Vec<u8> {
+fn capture(rect: PixelRect) -> Vec<u8> {
     let mut pixels = vec![0u8; rect.width as usize * rect.height as usize * 4];
     let info = BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {

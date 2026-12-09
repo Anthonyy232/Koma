@@ -1,6 +1,4 @@
-// Each capture opens on `arrive`'s timer: `clock +1` fires it, `clock data` lands the freeze.
 size 1440x900
-// Late on 30 November there, already December in UTC.
 epoch "2026-12-01T04:15:31Z"
 time-zone "America/New_York"
 
@@ -40,14 +38,14 @@ test "the bar sits centred under the selection, over it near the display's foot,
   clock data
   tap "stage" drag 200 100 from 50 60
   expect state barY == 172
-  expect state labelOver == true
+  expect state labelAbove == true
   tap "stage" drag 200 100 from 1200 780
   expect state barY == 724
-  expect state labelOver == false
+  expect state labelAbove == false
   tap "stage" drag 200 860 from 600 20
   expect layout "bar" centerX == 700
   expect state barY == 824
-  expect state labelOver == false
+  expect state labelAbove == false
 
 test "the bar stays on the pointer's display, centred on it until an area is selected"
   prefer extension window-management.getPointerPosition={"screenX": 770, "screenY": 450, "clientX": 770, "clientY": 450, "screen": {"left": 300, "top": 0, "width": 940, "height": 900, "availLeft": 300, "availTop": 0, "availWidth": 940, "availHeight": 900, "devicePixelRatio": 2, "isPrimary": true, "isInternal": true, "label": "Middle display", "clientRect": {"x": 300, "y": 0, "width": 940, "height": 900}}}
@@ -189,7 +187,7 @@ test "text is typed where it was placed, at the text size, and Esc leaves the te
   type "words" key "Escape"
   expect state writing == false
   expect state words == ""
-  expect state marks == [Mark(tool="text", color="#ff3b30", size=24, x0=100, y0=100, x1=100, y1=100, path=[], text="Hi")]
+  expect state marks == [Mark(tool="text", color="#ff3b30", strokeWidth=0, fontSize=24, x0=100, y0=100, x1=100, y1=100, path=[], text="Hi")]
 
 test "while typing, Ctrl+Z and Ctrl+S are the text's"
   clock +1
@@ -292,6 +290,16 @@ test "while typing, a click on a colour leaves Enter to the text"
   type "stage" key "Enter"
   expect state writing == false
   expect state marks.0.color == "#ffcc00"
+
+test "a stroke is drawn at the chosen weight"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Thick"
+  tap "Line"
+  tap "stage" drag 50 20 from 100 100
+  expect state marks.0.strokeWidth == 8
+  expect state marks.0.fontSize == 0
 
 test "the arrow keys move the tool, the colour and the weight"
   clock +1
@@ -458,3 +466,15 @@ test "a change of displays outdates the frozen desktop"
   prefer extension window-management.getScreenDetails={"screens": [{"left": 0, "top": 0, "width": 1440, "height": 900, "availLeft": 0, "availTop": 0, "availWidth": 1440, "availHeight": 900, "devicePixelRatio": 1.5, "isPrimary": true, "isInternal": true, "label": "Agent display"}], "currentScreen": {"left": 0, "top": 0, "width": 1440, "height": 900, "availLeft": 0, "availTop": 0, "availWidth": 1440, "availHeight": 900, "devicePixelRatio": 1.5, "isPrimary": true, "isInternal": true, "label": "Agent display"}}
   clock data
   expect state outdated == true
+
+test "a capture that fails draws nothing, and the capture key tries again"
+  fail source captureScreens times 1
+  clock +1
+  clock data
+  clock +1
+  expect tree missing "stage"
+  expect sent captureScreens times == 1
+  tap listed globalShortcuts "capture"
+  clock data
+  expect sent captureScreens times == 2
+  expect tree has "stage"
