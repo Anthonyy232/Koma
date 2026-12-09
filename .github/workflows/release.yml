@@ -48,7 +48,6 @@ jobs:
           if ($LASTEXITCODE) {
             $version = $env:TAG.TrimStart('v')
             $repo = "https://github.com/$env:GITHUB_REPOSITORY"
-            # One line per change, for users; drop a heading with none. The banner is built on the media branch.
             $notes = @"
           ![Koma $version](https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/media/releases/$env:TAG.png)
 

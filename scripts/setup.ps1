@@ -1,4 +1,3 @@
-# Needs git, rustup and Bun at the version Exact pins.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $exact = Join-Path $root 'vendor\exact'
