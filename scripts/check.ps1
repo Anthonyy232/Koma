@@ -9,6 +9,7 @@ function Invoke-Native {
 
 Push-Location $root
 try {
+    & $PSScriptRoot\lint.ps1
     Invoke-Native bun exact.mjs test windows
     Invoke-Native bun exact.mjs test rust
     # Its own workspace, which test rust doesn't reach.

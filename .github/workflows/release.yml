@@ -22,6 +22,11 @@ jobs:
             echo "::error::Tag $TAG does not match app.json's version $version"
             exit 1
           fi
+          subject=$(git log -1 --format=%s)
+          if [ "$subject" != "chore: release $TAG" ]; then
+            echo "::error::Tag $TAG is on '$subject', not on 'chore: release $TAG'"
+            exit 1
+          fi
         env:
           TAG: ${{ github.ref_name }}
 
@@ -40,7 +45,25 @@ jobs:
       - run: bun exact.mjs windows --release
       - run: |
           gh release view $env:TAG *> $null
-          if ($LASTEXITCODE) { gh release create $env:TAG --draft --verify-tag --title "Koma $($env:TAG.TrimStart('v'))" }
+          if ($LASTEXITCODE) {
+            $version = $env:TAG.TrimStart('v')
+            $repo = "https://github.com/$env:GITHUB_REPOSITORY"
+            # One line per change, for users; drop a heading with none. The banner is built on the media branch.
+            $notes = @"
+          ![Koma $version](https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/media/releases/$env:TAG.png)
+
+          ### New
+
+          ### Improved
+
+          ### Fixed
+
+          **Install:** download [Koma.exe]($repo/releases/download/$env:TAG/Koma.exe) and run it. Windows SmartScreen may warn about an unsigned program: choose More info, then Run anyway.
+
+          **Full changelog:** [$env:TAG]($repo/commits/$env:TAG)
+          "@
+            gh release create $env:TAG --draft --verify-tag --title "Koma $version" --notes $notes
+          }
           gh release upload $env:TAG dist-windows/Koma.exe --clobber
         env:
           TAG: ${{ github.ref_name }}
