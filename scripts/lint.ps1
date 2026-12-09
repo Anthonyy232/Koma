@@ -1,36 +1,13 @@
-# The repo's rules that a machine can check. -Base: the commit the branch left, whose later commits are checked.
-# -Message: a commit message file, checked alone, for the commit-msg hook.
-param([string]$Base = $env:LINT_BASE, [string]$Title = $env:PR_TITLE, [string]$Message)
+# The repo's rules that a machine can check. The commit rules are in .githooks.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $failures = @()
 
-$subject = '^((feat|fix|refactor|perf|test|docs|style|build|ci|chore)(\([a-z0-9-]+\))?|merge): [^A-Z\s].*[^.\s]$'
-$attribution = 'co-authored-by:.*(claude|copilot|cursor|codex|gemini|\bai\b)|generated (with|by)|noreply@anthropic'
-function Test-Subject([string]$text, [string]$where) {
-    if ($text -cnotmatch $subject) { "${where}: '$text' is not 'type: summary' or 'type(scope): summary', lowercase, with no full stop" }
-    if ($text.Length -gt 72) { "${where}: '$text' is over 72 characters" }
-}
-function Test-Message([string[]]$lines, [string]$where) {
-    Test-Subject $lines[0] $where
-    if ($lines -join "`n" -match $attribution) { "${where}: names an AI as an author" }
-}
-if ($Message) {
-    $failures += Test-Message (Get-Content $Message) 'commit message'
-    if ($failures) { throw "lint:`n" + ($failures -join "`n") }
-    return
-}
-
 Push-Location $root
 try {
-    if (-not $Base) { $Base = 'origin/main' }
-    # A force push leaves nothing of what it replaced.
-    git rev-parse --verify --quiet "$Base^{commit}" | Out-Null
-    if ($LASTEXITCODE) { $Base = 'HEAD~1' }
-    # Dependabot words its own.
-    $commits = git log --no-merges --author='^(?!dependabot)' --perl-regexp --format=%H "$Base..HEAD"
-    foreach ($commit in $commits) { $failures += Test-Message (git log -1 --format=%B $commit) $commit.Substring(0, 7) }
-    if ($Title) { $failures += Test-Subject $Title 'pull request title' }
+    # Through git, for its sh.
+    git -c alias.x='!sh .githooks/check-commits' x
+    if ($LASTEXITCODE) { $failures += 'commits: see above' }
 
     $docs = 'AGENTS.md', 'README.md', 'SECURITY.md', '.github/pull_request_template.md'
     $failures += git ls-files '*.md' '*.mdc' '*.txt' | Where-Object { $_ -notin $docs } |

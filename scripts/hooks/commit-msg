@@ -1,2 +1,0 @@
-#!/bin/sh
-exec powershell -NoProfile -ExecutionPolicy Bypass -File scripts/lint.ps1 -Message "$1"

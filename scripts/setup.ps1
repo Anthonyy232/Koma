@@ -19,9 +19,6 @@ Invoke-Native git -C $exact fetch --depth 1 origin $commit
 Invoke-Native git -C $exact checkout --quiet --force FETCH_HEAD
 Invoke-Native git -C $exact apply --whitespace=nowarn (Join-Path $root 'patches\exact-overlay.patch')
 
-# Each commit message is linted as it is written.
-Invoke-Native git -C $root config core.hooksPath scripts/hooks
-
 Invoke-Native bun install --cwd $exact --frozen-lockfile
 Push-Location $root
 try {
