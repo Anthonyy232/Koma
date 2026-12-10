@@ -28,6 +28,13 @@ try {
         if (-not (Select-String -Quiet -SimpleMatch $download $file)) { $failures += "${file}: no link to $download" }
     }
     if (-not (Select-String -Quiet -SimpleMatch 'dist-windows/Koma.exe' .github/workflows/release.yml)) { $failures += 'release.yml: the release file must stay Koma.exe' }
+
+    $failures += git grep -n -E '^\s*(- )?uses:' -- .github | Where-Object { $_ -notmatch 'uses: (\./|[^@\s]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$)' } |
+        ForEach-Object { "${_}: pin an action to a full commit SHA and name its full version" }
+    foreach ($workflow in git ls-files .github/workflows) {
+        $text = Get-Content -Raw $workflow
+        if ([regex]::Matches($text, '(?m)^\s+runs-on:').Count -ne [regex]::Matches($text, '(?m)^\s+timeout-minutes:').Count) { $failures += "${workflow}: every job needs timeout-minutes" }
+    }
 } finally {
     Pop-Location
 }
