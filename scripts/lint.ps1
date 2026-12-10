@@ -31,6 +31,8 @@ try {
 
     $failures += git grep -n -E '^\s*(- )?uses:' -- .github | Where-Object { $_ -notmatch 'uses: (\./|[^@\s]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$)' } |
         ForEach-Object { "${_}: pin an action to a full commit SHA and name its full version" }
+    $exactBun = [regex]::Match((Get-Content -Raw exact.mjs), '\.bun-(\d+\.\d+\.\d+)/').Groups[1].Value
+    if (-not (Select-String -Quiet -SimpleMatch "bun-version: $exactBun" .github/actions/setup/action.yml)) { $failures += "setup action: bun-version must be $exactBun, the one exact.mjs runs" }
     foreach ($workflow in git ls-files .github/workflows) {
         $text = Get-Content -Raw $workflow
         if ([regex]::Matches($text, '(?m)^\s+runs-on:').Count -ne [regex]::Matches($text, '(?m)^\s+timeout-minutes:').Count) { $failures += "${workflow}: every job needs timeout-minutes" }
