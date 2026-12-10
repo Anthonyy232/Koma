@@ -21,8 +21,8 @@ git -C $exact apply --reverse --check $patch 2>&1 | Out-Null
 $patched = -not $LASTEXITCODE
 $changed = @(git -C $exact diff --name-only HEAD)
 $ErrorActionPreference = 'Stop'
-# Left as it is when already patched at the commit: rewriting the sources would make Cargo rebuild them.
-if ($head -ne $commit -or -not $patched -or $changed.Count -ne @(git -C $exact apply --numstat $patch).Count) {
+$checkoutIsStale = $head -ne $commit -or -not $patched -or $changed.Count -ne @(git -C $exact apply --numstat $patch).Count
+if ($checkoutIsStale) {
     Invoke-Native git -C $exact fetch --depth 1 origin $commit
     Invoke-Native git -C $exact checkout --quiet --force FETCH_HEAD
     Invoke-Native git -C $exact apply --whitespace=nowarn $patch
@@ -31,7 +31,7 @@ if ($head -ne $commit -or -not $patched -or $changed.Count -ne @(git -C $exact a
 Invoke-Native bun install --cwd $exact --frozen-lockfile
 Push-Location $root
 try {
-    # Links .exact/checkout to the checkout, which the packages' paths go through.
+    # Exact's generated exact.mjs links .exact/checkout before running any command.
     Invoke-Native bun exact.mjs --help
     Invoke-Native bun install --frozen-lockfile
 } finally {

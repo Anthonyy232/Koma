@@ -20,20 +20,22 @@ struct ScreenRead {
 #[derive(Default)]
 pub struct Koma {
     screen: Option<ScreenRead>,
-    /// Set at activation, which comes before any capture.
     roots: Option<StorageRoots>,
 }
 
 impl Koma {
+    fn storage_roots(&self) -> Result<&StorageRoots, DrawError> {
+        self.roots.as_ref().ok_or_else(|| {
+            DrawError::Message("storage is configured at activation, before any capture".into())
+        })
+    }
+
     fn screen(&mut self, stills: &[ScreenCapture], scale: f64) -> Result<&Screen, DrawError> {
         let paths: Vec<_> = stills.iter().map(|still| still.path.clone()).collect();
         let screen = match self.screen.take() {
             Some(read) if read.still_paths == paths => read.screen,
-            _ => {
-                let roots = self.roots.as_ref().expect("the host sets the roots");
-                Screen::read(stills, roots, scale)
-                    .map_err(|error| DrawError::Message(error.to_string()))?
-            }
+            _ => Screen::read(stills, self.storage_roots()?, scale)
+                .map_err(|error| DrawError::Message(error.to_string()))?,
         };
         let read = self.screen.insert(ScreenRead {
             still_paths: paths,
@@ -215,6 +217,15 @@ mod tests {
         fs::remove_dir_all(&scratch).unwrap();
         assert!(koma.screen(&black, 1.0).is_ok());
         assert!(koma.screen(&other, 1.0).is_err());
+    }
+
+    #[test]
+    fn storage_roots_exist_only_once_the_host_configures_storage() {
+        let mut koma = Koma::default();
+        assert!(koma.storage_roots().is_err());
+        koma.configure_storage("d".into(), "c".into(), "t".into())
+            .unwrap();
+        assert!(koma.storage_roots().is_ok());
     }
 
     #[test]
