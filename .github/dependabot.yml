@@ -3,7 +3,7 @@ version: 2
 # .exact/shells, which Dependabot can't resolve. `bun exact.mjs lock` writes that lock.
 updates:
   - package-ecosystem: github-actions
-    directories: [/, /.github/actions/setup]
+    directories: [/, /.github/actions/*]
     schedule:
       interval: monthly
     cooldown:
