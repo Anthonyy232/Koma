@@ -9,11 +9,12 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   version:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
@@ -37,6 +38,7 @@ jobs:
   build:
     needs: checks
     runs-on: windows-latest
+    timeout-minutes: 90
     permissions:
       contents: write
     steps:
