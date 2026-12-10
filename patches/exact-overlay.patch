@@ -1,8 +1,8 @@
 diff --git a/contract/cli/src/manifest.rs b/contract/cli/src/manifest.rs
-index 98512855..4e4b14a8 100644
+index d494d8ca5..9efae5e96 100644
 --- a/contract/cli/src/manifest.rs
 +++ b/contract/cli/src/manifest.rs
-@@ -293,7 +293,7 @@ impl Manifest {
+@@ -306,7 +306,7 @@ impl Manifest {
  
      /// `host.windows.window` as the Rust expression of the
      /// `exact_windows::Window` the app opens in: the fields it names, the
@@ -11,7 +11,7 @@ index 98512855..4e4b14a8 100644
      /// Clippy's `needless_update` would flag in the generated entry).
      pub fn windows_window(&self) -> Result<String, String> {
          let window = self.host("windows");
-@@ -326,7 +326,14 @@ impl Manifest {
+@@ -339,7 +339,14 @@ impl Manifest {
              fields.push_str(&format!("keep_running: {keep}, "));
              named += 1;
          }
@@ -27,7 +27,7 @@ index 98512855..4e4b14a8 100644
              "..exact_windows::Window::default() "
          } else {
              ""
-@@ -1099,11 +1106,12 @@ mod windows_tests {
+@@ -1047,11 +1054,12 @@ mod windows_tests {
          );
          let all = manifest(serde_json::json!({"host": {"windows": {"window": {
              "width": 1100, "height": 760, "minWidth": 360, "minHeight": 500, "keepRunning": true,
@@ -42,7 +42,7 @@ index 98512855..4e4b14a8 100644
          let kept =
              manifest(serde_json::json!({"host": {"windows": {"window": {"keepRunning": true}}}}));
 diff --git a/host/ink/src/device/d3d11/composition.rs b/host/ink/src/device/d3d11/composition.rs
-index b461e2ed..53a3c39f 100644
+index b461e2edd..53a3c39f4 100644
 --- a/host/ink/src/device/d3d11/composition.rs
 +++ b/host/ink/src/device/d3d11/composition.rs
 @@ -918,6 +918,12 @@ fn opaque_background(color: [u8; 4]) -> [u8; 4] {
@@ -59,7 +59,7 @@ index b461e2ed..53a3c39f 100644
          let backdrop = DWMSBT_MAINWINDOW;
          optional_backdrop(
 diff --git a/host/windows/src/appearance.rs b/host/windows/src/appearance.rs
-index 07811b24..42684d97 100644
+index 07811b247..42684d977 100644
 --- a/host/windows/src/appearance.rs
 +++ b/host/windows/src/appearance.rs
 @@ -22,10 +22,10 @@ use windows_sys::Win32::{
@@ -90,7 +90,7 @@ index 07811b24..42684d97 100644
          DefSubclassProc(window, message, wparam, lparam)
      }
 diff --git a/host/windows/src/lib.rs b/host/windows/src/lib.rs
-index 2181b17f..1e4a595d 100644
+index 2181b17fd..1e4a595d1 100644
 --- a/host/windows/src/lib.rs
 +++ b/host/windows/src/lib.rs
 @@ -98,6 +98,11 @@ pub struct Window {
@@ -114,7 +114,7 @@ index 2181b17f..1e4a595d 100644
      }
  }
 diff --git a/host/windows/src/placement.rs b/host/windows/src/placement.rs
-index 5131e0fc..342d616b 100644
+index 5131e0fc2..342d616b0 100644
 --- a/host/windows/src/placement.rs
 +++ b/host/windows/src/placement.rs
 @@ -48,6 +48,9 @@ pub(crate) enum State {
@@ -243,7 +243,7 @@ index 5131e0fc..342d616b 100644
          }
          let Some((bounds, _)) = monitor(hwnd) else {
 diff --git a/host/windows/src/window.rs b/host/windows/src/window.rs
-index fdc28d0d..7c8472b0 100644
+index fdc28d0d6..7c8472b05 100644
 --- a/host/windows/src/window.rs
 +++ b/host/windows/src/window.rs
 @@ -46,6 +46,7 @@ struct App<D: DataSource> {
@@ -339,7 +339,7 @@ index fdc28d0d..7c8472b0 100644
              // its new scale with the old extent can clamp a list's scroll
              // position against a viewport that will never be shown.
 diff --git a/host/windows/src/window/lifecycle.rs b/host/windows/src/window/lifecycle.rs
-index e13c64a0..c04790ce 100644
+index e13c64a05..c04790ce2 100644
 --- a/host/windows/src/window/lifecycle.rs
 +++ b/host/windows/src/window/lifecycle.rs
 @@ -314,6 +314,10 @@ impl<D: DataSource + Default + 'static> App<D> {
@@ -354,7 +354,7 @@ index e13c64a0..c04790ce 100644
              self.sync_fullscreen(None, crate::fullscreen::UpdateSource::Command);
              // A page put away comes back (`pageshow` with `persisted`); a
 diff --git a/host/windows/src/window/tests.rs b/host/windows/src/window/tests.rs
-index 0faa96bf..469cf2a8 100644
+index 0faa96bf9..469cf2a86 100644
 --- a/host/windows/src/window/tests.rs
 +++ b/host/windows/src/window/tests.rs
 @@ -138,6 +138,7 @@ fn direct_window_blinks_without_a_softbuffer_surface() {
@@ -374,7 +374,7 @@ index 0faa96bf..469cf2a8 100644
          titlebar: None,
          own_app: Default::default(),
 diff --git a/scripts/app.schema.json b/scripts/app.schema.json
-index 36b5de20..b866ac92 100644
+index e2f855bac..2862237d5 100644
 --- a/scripts/app.schema.json
 +++ b/scripts/app.schema.json
 @@ -1209,7 +1209,8 @@
