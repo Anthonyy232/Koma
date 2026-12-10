@@ -10,10 +10,16 @@ runs:
     # One workspace only: rust-cache cleans the target once per workspace, keeping that workspace's
     # packages, so a second workspace sharing the target deletes the first one's artifacts.
     # The workspace is generated during the checks, after the restore, so its manifests cannot key
-    # the cache; exact.mjs (the Exact commit) and the captured Cargo.lock do.
+    # the cache; exact.mjs (the Exact commit), the patch and the captured Cargo.lock do.
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         workspaces: .exact/shells -> ../../target
-        key: ${{ hashFiles('exact.mjs', 'Cargo.lock') }}
+        key: ${{ hashFiles('exact.mjs', 'patches/exact-overlay.patch', 'Cargo.lock') }}
+    # Cargo rebuilds a path dependency whose sources are newer than its artifacts, and a fresh
+    # clone dates every file now, so the checkout is cached to keep its modification times.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: vendor/exact
+        key: exact-${{ runner.os }}-${{ hashFiles('exact.mjs', 'patches/exact-overlay.patch') }}
     - shell: pwsh
       run: scripts/setup.ps1
