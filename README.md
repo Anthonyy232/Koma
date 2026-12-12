@@ -27,7 +27,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/readme/feature-pixelate-dark.png">
-  <img src=".github/readme/feature-pixelate-light.png" alt="03. Hidden for good. A door code and a Wi-Fi password covered by pixelated blocks.">
+  <img src=".github/readme/feature-pixelate-light.png" alt="03. Pixelate details. A door code and a Wi-Fi password covered by pixelated blocks.">
 </picture>
 
 <picture>
@@ -59,7 +59,7 @@ Press PrtSc and every display freezes, so menus and tooltips stay as they were. 
 
 The toolbar has six colours (red, yellow, green, blue, black and white) and three weights, which also set the size of text. `Tab` moves between the tools, the colours and the weights, and the arrow keys pick within each. `Ctrl+Z` undoes the last mark, and `Ctrl+Shift+Z` or `Ctrl+Y` brings it back.
 
-Ordinary pixelation can be reversed by pixelating guesses until one matches. Koma colours each block from an area much wider than a letter and adds noise that differs on every capture, so what was underneath can't be worked back out.
+Koma colours each block from an area wider than a letter and adds fresh noise to each capture. Crop out anything that must stay private.
 
 ## Copying and saving
 
