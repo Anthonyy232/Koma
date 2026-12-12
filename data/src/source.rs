@@ -1,7 +1,7 @@
 use crate::{
     ink::{self, Screen},
     modules::clipboard,
-    shapes::{ContractValue, Mark, ScreenCapture, Tool},
+    shapes::{ContractValue, Mark, ScreenCapture},
 };
 use exact_data::storage::{self, StorageRoots};
 use exact_runner::{
@@ -12,36 +12,24 @@ use exact_runner::{
 use serde_json::json;
 use std::path::PathBuf;
 
-struct ScreenRead {
-    still_paths: Vec<String>,
-    screen: Screen,
-}
-
 #[derive(Default)]
 pub struct Koma {
-    screen: Option<ScreenRead>,
+    screen: Option<Screen>,
     roots: Option<StorageRoots>,
 }
 
 impl Koma {
-    fn storage_roots(&self) -> Result<&StorageRoots, DrawError> {
-        self.roots.as_ref().ok_or_else(|| {
-            DrawError::Message("storage is configured at activation, before any capture".into())
-        })
-    }
-
     fn screen(&mut self, stills: &[ScreenCapture], scale: f64) -> Result<&Screen, DrawError> {
-        let paths: Vec<_> = stills.iter().map(|still| still.path.clone()).collect();
-        let screen = match self.screen.take() {
-            Some(read) if read.still_paths == paths => read.screen,
-            _ => Screen::read(stills, self.storage_roots()?, scale)
-                .map_err(|error| DrawError::Message(error.to_string()))?,
-        };
-        let read = self.screen.insert(ScreenRead {
-            still_paths: paths,
-            screen,
-        });
-        Ok(&read.screen)
+        self.screen.take_if(|screen| !screen.matches(stills, scale));
+        match &mut self.screen {
+            Some(screen) => Ok(screen),
+            slot => {
+                let roots = self.roots.as_ref().ok_or("storage is not configured")?;
+                let screen = Screen::read(stills, roots, scale)
+                    .map_err(|error| DrawError::Message(error.to_string()))?;
+                Ok(slot.insert(screen))
+            }
+        }
     }
 }
 
@@ -79,7 +67,7 @@ fs.write screenshots:/"
         match (surface, args) {
             ("screen", [stills]) => {
                 let stills = Vec::<ScreenCapture>::from_value(stills).ok_or_else(bad)?;
-                ink::desktop(ctx, &stills, 0.0, 0.0);
+                ink::desktop(ctx, &stills, 0.0, 0.0)?;
             }
             ("ink", [marks, left, top, stills, scale]) => {
                 let (Some(marks), Some(left), Some(top), Some(stills), Some(scale)) = (
@@ -91,13 +79,14 @@ fs.write screenshots:/"
                 ) else {
                     return Err(bad());
                 };
-                ink::desktop(ctx, &stills, left, top);
-                let screen = if marks.iter().any(|mark| mark.tool == Tool::Pixelate) {
-                    Some(self.screen(&stills, scale)?)
-                } else {
-                    None
-                };
-                ink::paint(ctx, &marks, left, top, frame.scale, screen);
+                ink::desktop(ctx, &stills, left, top)?;
+                ctx.save();
+                let result = ink::paint(ctx, &marks, left, top, frame.scale, |mark| {
+                    ink::pixelate(ctx, mark, self.screen(&stills, scale)?);
+                    Ok(())
+                });
+                ctx.restore();
+                result?;
             }
             _ => return Err(bad()),
         }
@@ -114,6 +103,7 @@ fs.write screenshots:/"
         cache: PathBuf,
         temporary: PathBuf,
     ) -> Result<(), DataError> {
+        self.screen = None;
         self.roots = Some(StorageRoots::new(data, cache, temporary));
         Ok(())
     }
@@ -201,31 +191,38 @@ mod tests {
     }
 
     #[test]
-    fn pixelation_reads_a_capture_once_and_never_shows_an_earlier_one() {
-        let scratch = std::env::temp_dir().join(format!("koma-{}", std::process::id()));
-        let black = black(&scratch);
-        let other = [ScreenCapture {
-            path: "app:/tmp/other.png".into(),
-            ..black.clone()
-        }];
-        let black = [black];
-        let mut koma = Koma {
-            roots: Some(StorageRoots::new("", "", &scratch)),
-            ..Default::default()
-        };
-        koma.screen(&black, 1.0).unwrap();
-        fs::remove_dir_all(&scratch).unwrap();
-        assert!(koma.screen(&black, 1.0).is_ok());
-        assert!(koma.screen(&other, 1.0).is_err());
+    fn pixelation_rejects_a_png_that_does_not_fit_its_capture() {
+        let scratch = std::env::temp_dir().join(format!("koma-size-{}", std::process::id()));
+        let mut still = black(&scratch);
+        still.height = 6.0;
+        let roots = StorageRoots::new("", "", &scratch);
+        assert!(Screen::read(&[still], &roots, 1.0).is_err());
+        fs::remove_file(scratch.join("black.png")).unwrap();
+        fs::remove_dir(scratch).unwrap();
     }
 
     #[test]
-    fn storage_roots_exist_only_once_the_host_configures_storage() {
+    fn pixelation_reads_a_capture_once_and_never_shows_an_earlier_one() {
+        let scratch = std::env::temp_dir().join(format!("koma-{}", std::process::id()));
+        let stills = [black(&scratch)];
         let mut koma = Koma::default();
-        assert!(koma.storage_roots().is_err());
-        koma.configure_storage("d".into(), "c".into(), "t".into())
+        assert!(koma.screen(&stills, 1.0).is_err());
+        koma.configure_storage("".into(), "".into(), scratch.clone())
             .unwrap();
-        assert!(koma.storage_roots().is_ok());
+        let path = scratch.join("black.png");
+        let mut moved = stills.clone();
+        moved[0].screen.client_rect.as_mut().unwrap().x = 12.0;
+        let mut other = stills.clone();
+        other[0].path = "app:/tmp/other.png".into();
+        for (changed, scale) in [(&stills, 2.0), (&moved, 1.0), (&other, 1.0)] {
+            black(&scratch);
+            koma.screen(&stills, 1.0).unwrap();
+            fs::remove_file(&path).unwrap();
+            assert!(koma.screen(&stills, 1.0).is_ok());
+            assert!(koma.screen(changed, scale).is_err());
+            assert!(koma.screen(&stills, 1.0).is_err());
+        }
+        fs::remove_dir(&scratch).unwrap();
     }
 
     #[test]

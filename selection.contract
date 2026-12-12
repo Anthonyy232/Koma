@@ -2,13 +2,20 @@ fn reach(): number = 6
 fn mag(v: number): number = max(v, -v)
 fn clamp(v: number, lo: number, hi: number): number = min(max(v, lo), hi)
 fn snap(v: number, scale: number): number = round(v * scale) / scale
-fn edge(p: number, lo: number, hi: number): number = mag(p - lo) <= reach() ? -1 : mag(p - hi) <= reach() ? 1 : 0
+fn edge(p: number, lo: number, hi: number): number = nearestEdge(mag(p - lo), mag(p - hi))
+fn nearestEdge(low: number, high: number): number = min(low, high) > reach() ? 0 : low <= high ? -1 : 1
 enum Zone
   "outside"
   "frame"
   "inside"
 
-fn zone(px: number, py: number, x: number, y: number, w: number, h: number): Zone = px < x - reach() or px > x + w + reach() or py < y - reach() or py > y + h + reach() ? "outside" : edge(px, x, x + w) != 0 or edge(py, y, y + h) != 0 ? "frame" : "inside"
+shape Hit
+  zone: Zone
+  edgeX: number
+  edgeY: number
+
+fn hit(px: number, py: number, x: number, y: number, w: number, h: number): Hit = px < x - reach() or px > x + w + reach() or py < y - reach() or py > y + h + reach() ? Hit(zone="outside", edgeX=0, edgeY=0) : within(edge(px, x, x + w), edge(py, y, y + h))
+fn within(ex: number, ey: number): Hit = Hit(zone=(ex != 0 or ey != 0 ? "frame" : "inside"), edgeX=ex, edgeY=ey)
 fn resizeCursor(ex: number, ey: number): string = ex == 0 ? "ns-resize" : ey == 0 ? "ew-resize" : ex == ey ? "nwse-resize" : "nesw-resize"
 shape SelectionFraction
   x: number

@@ -50,9 +50,7 @@ h1, h2 {
 h1 em, h2 em { color: var(--accent); }
 h3 { margin: 0; font-size: 1.0625rem; }
 p { margin: 0; text-wrap: pretty; }
-code, kbd { font-family: var(--mono); font-size: 0.9em; }
 .wrap { max-width: 1168px; margin-inline: auto; padding-inline: var(--gutter); }
-.nowrap { white-space: nowrap; }
 
 .skip { position: absolute; left: -999px; top: 8px; padding: 8px 14px; background: var(--field); color: var(--ink); border-radius: 6px; }
 .skip:focus { left: 8px; z-index: 1; }
@@ -101,7 +99,7 @@ header nav a:hover { color: var(--ink); }
 .keys li.full { grid-column: 1 / -1; }
 .keys li { display: flex; align-items: center; gap: 12px; }
 kbd.wide { padding-inline: 10px; }
-kbd { display: grid; place-items: center; flex: none; min-width: 40px; height: 40px; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 7px; background: var(--field); color: var(--ink); font-weight: 600; font-size: 0.9375rem; }
+kbd { font-family: var(--mono); display: grid; place-items: center; flex: none; min-width: 40px; height: 40px; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 7px; background: var(--field); color: var(--ink); font-weight: 600; font-size: 0.9375rem; }
 
 .more { padding-block: clamp(48px, 8vw, 96px); border-top: 1px solid var(--line); }
 .more ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px clamp(28px, 5vw, 56px); margin: 40px 0 0; padding: 0; list-style: none; }

@@ -3,7 +3,7 @@ use loginItemStatus, registerLoginItem, unregisterLoginItem, LoginItemStatus fro
 use getPointerPosition, PointerPosition, getScreenDetails, ScreenDetails from "@exact/window-management"
 use captureScreens, ScreenCaptures, ScreenCapture from "@exact/screen-capture"
 use hostOf, named from "./host.contract"
-use mag, clamp, snap, edge, zone, Zone, resizeCursor, clockwiseHandles from "./selection.contract"
+use mag, clamp, snap, hit, Zone, resizeCursor, clockwiseHandles from "./selection.contract"
 use Toolbar, Tool, Kind, mover, red, medium, barHeight, cellRadius from "./toolbar.contract"
 
 shape Viewport
@@ -61,6 +61,7 @@ fn pressWithTool(tool: Kind): Press = match tool.name { case "move" => "move", c
 fn pressOn(at: Zone, tool: Kind, marked: bool): Press = match at { case "outside" => marked ? "nothing" : "select", case "frame" => "resize", case "inside" => pressWithTool(tool) }
 fn press(at: Zone, chosen: bool, tool: Kind, marked: bool, writing: bool): Press = writing ? "nothing" : not chosen ? "select" : pressOn(at, tool, marked)
 fn minSelection(): number = 4
+fn extend(d: Mark, px: number, py: number): Mark = px == d.x1 and py == d.y1 ? d : Mark(d, x1=px, y1=py, path=(d.tool == "pen" ? d.path.concat([Point(x=px, y=py)]) : d.path))
 fn meantMark(d: Mark): bool = d.tool == "pen" or d.tool == "line" or (d.tool == "pixelate" ? d.x1 != d.x0 and d.y1 != d.y0 : d.x1 != d.x0 or d.y1 != d.y0)
 
 style Label
@@ -133,6 +134,7 @@ component Koma
   derive written = words == "" ? [] : [Mark(tool="text", color=color, strokeWidth=0, fontSize=textSize(size), x0=tx, y0=ty, x1=tx, y1=ty, path=[], text=words)]
   derive placed = marks.concat(written)
   derive ahead = written.length > 0 ? [] : undone
+  derive deliveryFailed = failed(pictured) or failed(copied) or failed(saved)
   derive reserved = hotkey.reason == some("reserved")
   derive shown = chosen or drag == "select"
   derive marked = placed.length > 0
@@ -146,8 +148,9 @@ component Koma
   derive barTop = roomY + barMargin()
   derive barFoot = roomY + roomH - barMargin() - barHeight()
   derive barY = not chosen ? roomY + roomH - barHeight() - barRise() : clamp(y + h + barGap() <= barFoot ? y + h + barGap() : y - barGap() - barHeight() >= barTop ? y - barGap() - barHeight() : y + h - barGap() - barHeight(), barTop, barFoot)
-  derive aim = press(zone(hoverX, hoverY, x, y, w, h), chosen, tool, marked, writing)
-  derive cursor = match aim { case "nothing" => "default", case "select" => "crosshair", case "resize" => resizeCursor(edge(hoverX, x, x + w), edge(hoverY, y, y + h)), case "move" => "move", case "write" => "text", case "draw" => "crosshair" }
+  derive hover = hit(hoverX, hoverY, x, y, w, h)
+  derive aim = press(hover.zone, chosen, tool, marked, writing)
+  derive cursor = match aim { case "nothing" => "default", case "select" => "crosshair", case "resize" => resizeCursor(hover.edgeX, hover.edgeY), case "move" => "move", case "write" => "text", case "draw" => "crosshair" }
   derive labelAbove = y - labelRise() >= roomY + 4 and barY > y
 
   action heard
@@ -202,7 +205,8 @@ component Koma
   action pressed(e: PointerEvent)
     let px = snap(e.offsetX, scale)
     let py = snap(e.offsetY, scale)
-    let does = press(zone(px, py, x, y, w, h), chosen, tool, marked, writing)
+    let target = hit(px, py, x, y, w, h)
+    let does = press(target.zone, chosen, tool, marked, writing)
     if writing
       write()
     match does
@@ -219,8 +223,8 @@ component Koma
         h = 0
       case "resize"
         drag = "resize"
-        resizeEdgeX = edge(px, x, x + w)
-        resizeEdgeY = edge(py, y, y + h)
+        resizeEdgeX = target.edgeX
+        resizeEdgeY = target.edgeY
         resizeFromX = x
         resizeFromY = y
         resizeFromW = w
@@ -236,12 +240,11 @@ component Koma
         words = ""
       case "draw"
         drag = "draw"
-        draft = [Mark(tool=tool.name, color=color, strokeWidth=size, fontSize=0, x0=px, y0=py, x1=px, y1=py, path=[Point(x=px, y=py)], text="")]
+        draft = [Mark(tool=tool.name, color=color, strokeWidth=size, fontSize=0, x0=px, y0=py, x1=px, y1=py, path=[], text="")]
 
   action move(e: PointerEvent)
     let px = snap(e.offsetX, scale)
     let py = snap(e.offsetY, scale)
-    let moved = px != hoverX or py != hoverY
     hoverX = px
     hoverY = py
     match drag
@@ -264,8 +267,7 @@ component Koma
         w = mag(right - left)
         h = mag(bottom - top)
       case "draw"
-        if moved
-          draft = draft.map(d => Mark(d, x1=px, y1=py, path=(d.tool == "pen" ? d.path.concat([Point(x=px, y=py)]) : d.path)))
+        draft = draft.map(d => extend(d, px, py))
 
   action up
     let tooSmall = w < minSelection() or h < minSelection()
@@ -317,14 +319,12 @@ component Koma
     put(placed.concat(ahead.slice(-1)), ahead.slice(0, -1))
 
   action leave(how: enum<"copy", "save">)
-    if drag == "idle"
+    if drag == "idle" and (leaving == "nowhere" or deliveryFailed)
       write()
       leaving = how
-      clearLastDeliveryFailure()
+      copied = none
+      saved = none
       send pictured = picture(chosen ? "ink" : "screen", picturePath())
-  action clearLastDeliveryFailure
-    copied = none
-    saved = none
   action deliver
     if leaving == "copy"
       send copied = copy(picturePath())
@@ -377,7 +377,7 @@ component Koma
           box width=max(0, -barCentringSpacer)
 
         column position="absolute" left=roomX width=roomW top=(roomY + 16) gap=8 align-items="center" pointer-events="none"
-          if leaving != "nowhere" and (failed(pictured) or failed(copied) or failed(saved))
+          if leaving != "nowhere" and deliveryFailed
             text (leaving == "save" ? "Couldn’t save the picture." : "Couldn’t copy the picture.") testId="failure" class=Label border-radius=cellRadius() role="status"
           if current(hotkey) and not hotkey.registered
             text (reserved ? host.captureKept : `Another app is using ${formatShortcut(host.capture)}.`) testId="hotkey" class=Label border-radius=cellRadius() role="status"

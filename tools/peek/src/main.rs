@@ -3,8 +3,8 @@ use windows_sys::Win32::{
     Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT},
     Graphics::Gdi::{
         BitBlt, ClientToScreen, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject,
-        GetDC, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, CAPTUREBLT, DIB_RGB_COLORS,
-        SRCCOPY,
+        GdiFlush, GetDC, ReleaseDC, SelectObject, BITMAPINFO, BITMAPINFOHEADER, CAPTUREBLT,
+        DIB_RGB_COLORS, SRCCOPY,
     },
     System::DataExchange::{
         CloseClipboard, GetClipboardData, OpenClipboard, RegisterClipboardFormatW,
@@ -90,36 +90,10 @@ fn perform(verb: &str, rest: &str, child: &mut Option<Child>) -> Result<(), Stri
         }
         "shot" => {
             let (path, rect) = match rest.split_once('@') {
-                Some((path, crop)) => {
-                    let [x, y, width, height] = numbers(crop)?;
-                    let d = desktop();
-                    if !(x >= d.x
-                        && y >= d.y
-                        && width > 0
-                        && height > 0
-                        && width <= d.x + d.width - x
-                        && height <= d.y + d.height - y)
-                    {
-                        return Err("the crop is not on the desktop".into());
-                    }
-                    (
-                        path,
-                        PixelRect {
-                            x,
-                            y,
-                            width,
-                            height,
-                        },
-                    )
-                }
+                Some((path, crop)) => (path, desktop().crop(numbers(crop)?)?),
                 None => (rest, desktop()),
             };
-            save(
-                path,
-                rect.width as usize,
-                rect.height as usize,
-                capture(rect),
-            )?;
+            save(path, rect, capture(rect)?)?;
         }
         "clip" => clipboard_png(rest)?,
         "exit" | "kill" => {
@@ -311,7 +285,8 @@ fn press(keys: &[u16]) {
         .for_each(|&vk| key(vk, 0, KEYEVENTF_KEYUP));
 }
 
-fn save(path: &str, width: usize, height: usize, bgra: Vec<u8>) -> Result<(), String> {
+fn save(path: &str, rect: PixelRect, bgra: Vec<u8>) -> Result<(), String> {
+    let PixelRect { width, height, .. } = rect;
     let rgb: Vec<u8> = bgra
         .as_chunks::<4>()
         .0
@@ -329,7 +304,6 @@ fn save(path: &str, width: usize, height: usize, bgra: Vec<u8>) -> Result<(), St
     Ok(())
 }
 
-/// The clipboard's registered `PNG` format, which Exact offers first.
 fn clipboard_png(path: &str) -> Result<(), String> {
     let name: Vec<u16> = "PNG".encode_utf16().chain(Some(0)).collect();
     let png = unsafe {
@@ -351,11 +325,31 @@ fn clipboard_png(path: &str) -> Result<(), String> {
     Ok(())
 }
 
+#[derive(Clone, Copy)]
 struct PixelRect {
     x: i32,
     y: i32,
     width: i32,
     height: i32,
+}
+
+impl PixelRect {
+    fn crop(self, [x, y, width, height]: [i32; 4]) -> Result<Self, String> {
+        let fits = |start: i32, size: i32, origin: i32, extent: i32| {
+            start >= origin
+                && size > 0
+                && i64::from(start) + i64::from(size) <= i64::from(origin) + i64::from(extent)
+        };
+        if !fits(x, width, self.x, self.width) || !fits(y, height, self.y, self.height) {
+            return Err("the crop is not on the desktop".into());
+        }
+        Ok(Self {
+            x,
+            y,
+            width,
+            height,
+        })
+    }
 }
 
 fn desktop() -> PixelRect {
@@ -370,7 +364,7 @@ fn desktop() -> PixelRect {
 }
 
 /// BGRA rows, top first; the alpha means nothing.
-fn capture(rect: PixelRect) -> Vec<u8> {
+fn capture(rect: PixelRect) -> Result<Vec<u8>, String> {
     let mut pixels = vec![0u8; rect.width as usize * rect.height as usize * 4];
     let info = BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
@@ -397,22 +391,60 @@ fn capture(rect: PixelRect) -> Vec<u8> {
             0,
         );
         let previous = SelectObject(memory, bitmap);
-        BitBlt(
-            memory,
-            0,
-            0,
-            rect.width,
-            rect.height,
-            screen,
-            rect.x,
-            rect.y,
-            SRCCOPY | CAPTUREBLT,
-        );
-        std::ptr::copy_nonoverlapping(bits.cast::<u8>(), pixels.as_mut_ptr(), pixels.len());
-        SelectObject(memory, previous);
+        let selected = !previous.is_null() && previous as isize != -1;
+        let copied = selected
+            && !bits.is_null()
+            && BitBlt(
+                memory,
+                0,
+                0,
+                rect.width,
+                rect.height,
+                screen,
+                rect.x,
+                rect.y,
+                SRCCOPY | CAPTUREBLT,
+            ) != 0
+            && GdiFlush() != 0;
+        if copied {
+            std::ptr::copy_nonoverlapping(bits.cast::<u8>(), pixels.as_mut_ptr(), pixels.len());
+        }
+        if selected {
+            SelectObject(memory, previous);
+        }
         DeleteObject(bitmap);
         DeleteDC(memory);
         ReleaseDC(std::ptr::null_mut(), screen);
+        if !copied {
+            return Err("could not capture the desktop".into());
+        }
     }
-    pixels
+    Ok(pixels)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn crops_can_cross_the_origin_but_must_fit_the_virtual_desktop() {
+        let desktop = PixelRect {
+            x: -800,
+            y: -100,
+            width: 1800,
+            height: 900,
+        };
+        assert!(desktop.crop([-800, -100, 1800, 900]).is_ok());
+        assert!(desktop.crop([999, 799, 1, 1]).is_ok());
+        for crop in [
+            [-801, 0, 1, 1],
+            [0, -101, 1, 1],
+            [0, 0, 0, 1],
+            [999, 799, 2, 1],
+            [999, 799, 1, 2],
+            [i32::MAX, 0, 1, 1],
+        ] {
+            assert!(desktop.crop(crop).is_err(), "{crop:?}");
+        }
+    }
 }

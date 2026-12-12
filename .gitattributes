@@ -1,3 +1,2 @@
 * text=auto eol=lf
-# A patch must apply byte for byte.
 *.patch -text

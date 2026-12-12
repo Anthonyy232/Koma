@@ -1,4 +1,6 @@
-use Keys from "./toolbar.contract"
+shape Keys
+  shown: string
+  more: string[]
 
 shape Host
   os: enum<"windows", "macos", "linux">
@@ -7,13 +9,11 @@ shape Host
   redoKeys: Keys
   atLogin: string
 
-// A Mac has no PrtSc; ⇧⌘2 sits beside its own ⇧⌘3 to 5.
 fn hostOf(platform: string): Host = platform == "macos" ? mac("Meta+Shift+2") : platform == "linux" ? linux("PrintScreen") : windows("PrintScreen")
 fn windows(capture: string): Host = Host(os="windows", capture=capture,
   captureKept=`Windows is keeping ${formatShortcut(capture)} for itself. In Settings, under Accessibility, Keyboard, turn off “Use the Print screen key to open screen capture”.`,
   redoKeys=Keys(shown="Mod+Shift+Z", more=["Mod+Y"]), atLogin="Start at login")
-// Exact answers `reserved` to any refusal but "already taken", so there is no one setting to name. ⌘Y is not Redo there.
-// “Open at Login” is what the Login Items settings call it.
+// Exact answers `reserved` to any refusal but "already taken", so there is no one setting to name.
 fn mac(capture: string): Host = Host(os="macos", capture=capture,
   captureKept=`macOS won’t let Koma use ${formatShortcut(capture)}.`,
   redoKeys=Keys(shown="Mod+Shift+Z", more=[]), atLogin="Open at Login")

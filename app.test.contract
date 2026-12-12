@@ -25,6 +25,14 @@ test "a corner resizes both sides, an edge one, past the opposite edge it flips,
   expect state x == 0
   expect state w == 50
 
+test "a narrow selection resizes from the edge nearest the pointer"
+  clock +1
+  clock data
+  tap "stage" drag 4 100 from 50 60
+  tap "stage" drag 50 0 from 54 110
+  expect state x == 50
+  expect state w == 54
+
 test "the selection moves, and stays on the desktop"
   clock +1
   clock data
@@ -81,18 +89,24 @@ test "a press beside the bar reaches the stage"
   tap "stage" drag 100 100 from 1000 190
   expect state x == 1000
 
-test "a tool's key picks it, a pen's path follows the pointer and a line keeps its first point"
+test "tool keys select a curved pen stroke and a straight line"
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
   type "stage" key "p"
-  tap "stage" drag 50 20 from 100 100
-  expect state marks.0.path.0.x == 100
-  expect state marks.0.path.1 != state marks.0.path.0
+  tap "stage" drag 30 0 from 100 100 then 0 20
+  expect state marks.0.tool == "pen"
+  expect state marks.0.x0 == 100
+  expect state marks.0.path.0.y == 100
+  expect state marks.0.x1 == 130
+  expect state marks.0.y1 == 120
   type "stage" key "l"
   tap "stage" drag 50 20 from 100 120
-  expect state marks.1.path == [Point(x=100, y=120)]
+  expect state marks.1.tool == "line"
+  expect state marks.1.x0 == 100
+  expect state marks.1.y0 == 120
   expect state marks.1.x1 == 150
+  expect state marks.1.y1 == 140
 
 test "Ctrl+Z takes a mark back, and Ctrl+Shift+Z or Ctrl+Y returns it"
   clock +1
@@ -187,7 +201,13 @@ test "text is typed where it was placed, at the text size, and Esc leaves the te
   type "words" key "Escape"
   expect state writing == false
   expect state words == ""
-  expect state marks == [Mark(tool="text", color="#ff3b30", strokeWidth=0, fontSize=24, x0=100, y0=100, x1=100, y1=100, path=[], text="Hi")]
+  expect state marks.0.tool == "text"
+  expect state marks.0.text == "Hi"
+  expect state marks.0.fontSize == 24
+  expect state marks.0.x0 == 100
+  expect state marks.0.y0 == 100
+  type "stage" key "Control+z"
+  expect state marks == []
 
 test "while typing, Ctrl+Z and Ctrl+S are the text's"
   clock +1
@@ -200,6 +220,8 @@ test "while typing, Ctrl+Z and Ctrl+S are the text's"
   type "words" key "Control+z"
   type "words" key "Control+s"
   expect state writing == true
+  expect state marks.0.tool == "line"
+  expect sent picture times == 0
 
 test "while typing, a press only puts the text down, and the cursor says so"
   clock +1
@@ -248,6 +270,17 @@ test "Undo and Redo put the typed text down first"
   expect state writing == false
   expect state marks.1.text == "Hi"
 
+test "a second command cannot redirect an outstanding copy"
+  clock +1
+  clock data
+  tap "Copy"
+  tap "Save"
+  expect sent picture times == 1
+  clock data
+  clock settle
+  expect state copied == true
+  expect sent save times == 0
+
 test "Copy delivers a picture of the selection"
   clock +1
   clock data
@@ -256,6 +289,7 @@ test "Copy delivers a picture of the selection"
   clock data
   clock settle
   expect sent picture.0 == "ink"
+  expect state copied == true
 
 test "with no selection, Enter copies the whole desktop"
   clock +1
@@ -264,6 +298,7 @@ test "with no selection, Enter copies the whole desktop"
   clock data
   clock settle
   expect sent picture.0 == "screen"
+  expect state copied == true
 
 test "after a click on a button, Enter copies and does not press it again"
   clock +1
@@ -299,7 +334,6 @@ test "a stroke is drawn at the chosen weight"
   tap "Line"
   tap "stage" drag 50 20 from 100 100
   expect state marks.0.strokeWidth == 8
-  expect state marks.0.fontSize == 0
 
 test "the arrow keys move the tool, the colour and the weight"
   clock +1
@@ -335,7 +369,7 @@ test "Save writes a picture, named by the local time"
   expect state saved == true
   expect sent save.1 == "screenshots:/Screenshot 2026-11-30 231531.png"
 
-test "a picture that can't be copied, saved or taken says so"
+test "a failed copy clears when saving"
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -344,35 +378,39 @@ test "a picture that can't be copied, saved or taken says so"
   clock data
   clock settle
   expect text "failure" == "Couldn’t copy the picture."
+  tap "Save"
+  expect tree missing "failure"
+  clock data
+  clock settle
+  expect state saved == true
+
+test "a failed save clears when copying"
+  clock +1
+  clock data
   fail source save times 1
   tap "Save"
   clock data
   clock settle
   expect text "failure" == "Couldn’t save the picture."
+  tap "Copy"
+  expect tree missing "failure"
+  clock data
+  clock settle
+  expect state copied == true
+
+test "a failed picture can be taken again"
+  clock +1
+  clock data
   fail source picture times 1
   tap "Copy"
   clock data
   clock settle
   expect text "failure" == "Couldn’t copy the picture."
-
-test "a failed copy or save goes when the next try begins"
-  clock +1
-  clock data
-  tap "stage" drag 200 100 from 50 60
-  fail source copy times 1
-  tap "Copy"
-  clock data
-  clock settle
-  tap "Save"
-  expect tree missing "failure"
-  clock data
-  clock settle
-  fail source save times 1
-  tap "Save"
-  clock data
-  clock settle
   tap "Copy"
   expect tree missing "failure"
+  clock data
+  clock settle
+  expect state copied == true
 
 test "Print Screen kept by Windows is told apart from Print Screen held by another app"
   prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "reserved"}

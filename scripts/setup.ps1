@@ -4,11 +4,7 @@ $exact = Join-Path $root 'vendor\exact'
 $commit = [regex]::Match((Get-Content -Raw (Join-Path $root 'exact.mjs')), 'const commit = "([0-9a-f]{40})"').Groups[1].Value
 if (-not $commit) { throw 'exact.mjs records no Exact commit' }
 
-# Windows PowerShell carries on past a failing native command.
-function Invoke-Native {
-    & $args[0] @($args | Select-Object -Skip 1)
-    if ($LASTEXITCODE) { throw "failed: $args" }
-}
+. "$PSScriptRoot\native.ps1"
 
 $patch = Join-Path $root 'patches\exact-overlay.patch'
 if (-not (Test-Path $exact)) {

@@ -1,3 +1,5 @@
+use Keys from "./host.contract"
+
 enum Tool
   "move"
   "pen"
@@ -21,10 +23,6 @@ shape Swatch
 shape Weight
   label: string
   size: number
-
-shape Keys
-  shown: string
-  more: string[]
 
 fn mover(): Kind = Kind(name="move", label="Move", key="V", icon="M6 4l12 7-5 1.5L11 18z")
 fn kinds(): Kind[] = [
