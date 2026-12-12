@@ -96,7 +96,7 @@ const features = scheme => {
       keys(['PrtSc'], 'starts a capture from anywhere'), shot('select', scheme, PANEL_ZOOM)),
     'feature-marks': feature(dark, '02', 'Say it <i>on</i> the picture', 'Pen, line, arrow, rectangle, ellipse and text, in six colours and three weights. Undo and redo as far as you like.',
       keys(['P', 'L', 'A', 'R', 'E', 'T'], 'pen · line · arrow · rectangle · ellipse · text'), shot('marks', scheme, PANEL_ZOOM)),
-    'feature-pixelate': feature(dark, '03', 'Hidden <i>for good</i>', 'Pixelate blends each block with what is far around it and adds noise, so nobody can work back to what was there.',
+    'feature-pixelate': feature(dark, '03', 'Pixelate <i>details</i>', 'Drag over a detail to blend nearby colours and add noise. Crop out anything that must stay private.',
       keys(['X'], 'pixelate'), shot('pixelate', scheme, PANEL_ZOOM)),
     'feature-deliver': feature(dark, '04', 'Out in <i>one</i> key', 'Enter copies the picture to the clipboard. Ctrl+S saves it to your Screenshots folder. Esc changes your mind.',
       keys(['Enter', 'Ctrl+S', 'Esc'], 'copy · save · cancel'), shot('deliver', scheme, PANEL_ZOOM)),
