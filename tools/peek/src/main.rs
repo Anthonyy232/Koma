@@ -93,7 +93,7 @@ fn perform(verb: &str, rest: &str, child: &mut Option<Child>) -> Result<(), Stri
                 Some((path, crop)) => (path, desktop().crop(numbers(crop)?)?),
                 None => (rest, desktop()),
             };
-            save(path, rect, capture(rect)?)?;
+            shot(path, rect)?;
         }
         "clip" => clipboard_png(rest)?,
         "exit" | "kill" => {
@@ -285,20 +285,27 @@ fn press(keys: &[u16]) {
         .for_each(|&vk| key(vk, 0, KEYEVENTF_KEYUP));
 }
 
-fn save(path: &str, rect: PixelRect, bgra: Vec<u8>) -> Result<(), String> {
+fn pack_rgb(bgra: &mut [u8]) -> &[u8] {
+    let count = bgra.len() / 4;
+    for i in 0..count {
+        let p = i * 4;
+        let rgb = [bgra[p + 2], bgra[p + 1], bgra[p]];
+        bgra[3 * i..3 * i + 3].copy_from_slice(&rgb);
+    }
+    &bgra[..count * 3]
+}
+
+fn save(path: &str, rect: PixelRect, rgb: &[u8]) -> Result<(), String> {
     let PixelRect { width, height, .. } = rect;
-    let rgb: Vec<u8> = bgra
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .flat_map(|p| [p[2], p[1], p[0]])
-        .collect();
     let file = File::create(path).map_err(|why| format!("`{path}`: {why}"))?;
     let mut encoder = png::Encoder::new(BufWriter::new(file), width as u32, height as u32);
     encoder.set_color(png::ColorType::Rgb);
     encoder
         .write_header()
-        .and_then(|mut writer| writer.write_image_data(&rgb))
+        .and_then(|mut writer| {
+            writer.write_image_data(rgb)?;
+            writer.finish()
+        })
         .map_err(|why| format!("`{path}`: {why}"))?;
     println!("shot: {path} {width}x{height}");
     Ok(())
@@ -363,9 +370,12 @@ fn desktop() -> PixelRect {
     }
 }
 
-/// BGRA rows, top first; the alpha means nothing.
-fn capture(rect: PixelRect) -> Result<Vec<u8>, String> {
-    let mut pixels = vec![0u8; rect.width as usize * rect.height as usize * 4];
+fn shot(path: &str, rect: PixelRect) -> Result<(), String> {
+    let bytes = (rect.width as usize)
+        .checked_mul(rect.height as usize)
+        .and_then(|n| n.checked_mul(4))
+        .filter(|&n| n > 0 && n <= isize::MAX as usize)
+        .ok_or("invalid capture size")?;
     let info = BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: size_of::<BITMAPINFOHEADER>() as u32,
@@ -406,25 +416,36 @@ fn capture(rect: PixelRect) -> Result<Vec<u8>, String> {
                 SRCCOPY | CAPTUREBLT,
             ) != 0
             && GdiFlush() != 0;
-        if copied {
-            std::ptr::copy_nonoverlapping(bits.cast::<u8>(), pixels.as_mut_ptr(), pixels.len());
-        }
         if selected {
             SelectObject(memory, previous);
         }
-        DeleteObject(bitmap);
         DeleteDC(memory);
         ReleaseDC(std::ptr::null_mut(), screen);
-        if !copied {
-            return Err("could not capture the desktop".into());
-        }
+        let result = if copied {
+            let bgra = std::slice::from_raw_parts_mut(bits.cast::<u8>(), bytes);
+            save(path, rect, pack_rgb(bgra))
+        } else {
+            Err("could not capture the desktop".into())
+        };
+        DeleteObject(bitmap);
+        result
     }
-    Ok(pixels)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rgb_reuses_the_bitmap_and_ignores_the_unused_fourth_byte() {
+        let mut bgra = [
+            1, 2, 3, 0, 4, 5, 6, 255, 7, 8, 9, 40, 10, 11, 12, 13, 14, 15, 16, 17,
+        ];
+        let original = bgra.as_ptr();
+        let rgb = pack_rgb(&mut bgra);
+        assert_eq!(rgb.as_ptr(), original);
+        assert_eq!(rgb, [3, 2, 1, 6, 5, 4, 9, 8, 7, 12, 11, 10, 16, 15, 14]);
+    }
 
     #[test]
     fn crops_can_cross_the_origin_but_must_fit_the_virtual_desktop() {

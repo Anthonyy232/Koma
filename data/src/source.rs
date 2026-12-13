@@ -1,7 +1,7 @@
 use crate::{
-    ink::{self, Screen},
+    ink::{Layer, Screen, CROP, INK, SKETCH},
     modules::clipboard,
-    shapes::{ContractValue, Mark, ScreenCapture},
+    shapes::{ContractValue, DOMRect, Mark, ScreenCapture},
 };
 use exact_data::storage::{self, StorageRoots};
 use exact_runner::{
@@ -16,21 +16,6 @@ use std::path::PathBuf;
 pub struct Koma {
     screen: Option<Screen>,
     roots: Option<StorageRoots>,
-}
-
-impl Koma {
-    fn screen(&mut self, stills: &[ScreenCapture], scale: f64) -> Result<&Screen, DrawError> {
-        self.screen.take_if(|screen| !screen.matches(stills, scale));
-        match &mut self.screen {
-            Some(screen) => Ok(screen),
-            slot => {
-                let roots = self.roots.as_ref().ok_or("storage is not configured")?;
-                let screen = Screen::read(stills, roots, scale)
-                    .map_err(|error| DrawError::Message(error.to_string()))?;
-                Ok(slot.insert(screen))
-            }
-        }
-    }
 }
 
 fn text(value: &Value) -> Result<&str, DataError> {
@@ -51,7 +36,12 @@ fs.write screenshots:/"
     }
 
     fn canvas_surfaces(&self) -> Vec<(String, usize)> {
-        vec![("screen".into(), 1), ("ink".into(), 5)]
+        vec![
+            (INK.into(), 5),
+            (CROP.into(), 4),
+            (SKETCH.into(), 4),
+            ("backdrop".into(), 2),
+        ]
     }
 
     fn draw_2d(
@@ -61,34 +51,43 @@ fs.write screenshots:/"
         ctx: &Context2d,
         frame: &Frame,
     ) -> Result<bool, DrawError> {
-        let bad = || DrawError::Message(format!("`{surface}` cannot be drawn with {args:?}"));
-        // The canvas keeps what earlier draws left.
-        ctx.clear_rect(0.0, 0.0, frame.width, frame.height);
-        match (surface, args) {
-            ("screen", [stills]) => {
-                let stills = Vec::<ScreenCapture>::from_value(stills).ok_or_else(bad)?;
-                ink::desktop(ctx, &stills, 0.0, 0.0)?;
+        if frame.cause.is_empty() && self.screen.as_ref().is_some_and(|s| s.complete(surface)) {
+            return Ok(false);
+        }
+        let bad = || DrawError::Message(format!("invalid arguments for `{surface}`"));
+        if let ("backdrop", [stills, region]) = (surface, args) {
+            let stills = Vec::<ScreenCapture>::from_value(stills).ok_or_else(bad)?;
+            let region = DOMRect::from_value(region).ok_or_else(bad)?;
+            ctx.clear_rect(0.0, 0.0, frame.width, frame.height);
+            crate::ink::desktop(ctx, &stills, &region, Some(&region))?;
+            return Ok(false);
+        }
+        let (surface, marks, region, stills, scale, visible) = match (surface, args) {
+            (INK, [marks, region, stills, scale, visible]) => {
+                (INK, marks, region, stills, scale, visible)
             }
-            ("ink", [marks, left, top, stills, scale]) => {
-                let (Some(marks), Some(left), Some(top), Some(stills), Some(scale)) = (
-                    Vec::<Mark>::from_value(marks),
-                    left.as_number(),
-                    top.as_number(),
-                    Vec::<ScreenCapture>::from_value(stills),
-                    scale.as_number(),
-                ) else {
-                    return Err(bad());
-                };
-                ink::desktop(ctx, &stills, left, top)?;
-                ctx.save();
-                let result = ink::paint(ctx, &marks, left, top, frame.scale, |mark| {
-                    ink::pixelate(ctx, mark, self.screen(&stills, scale)?);
-                    Ok(())
-                });
-                ctx.restore();
-                result?;
+            (CROP, [marks, region, stills, scale]) => (CROP, marks, region, stills, scale, region),
+            (SKETCH, [marks, region, stills, scale]) => {
+                (SKETCH, marks, region, stills, scale, region)
             }
             _ => return Err(bad()),
+        };
+        let layer = Layer {
+            marks: Vec::<Mark>::from_value(marks).ok_or_else(bad)?,
+            region: DOMRect::from_value(region).ok_or_else(bad)?,
+            visible: DOMRect::from_value(visible).ok_or_else(bad)?,
+        };
+        let stills = Vec::<ScreenCapture>::from_value(stills).ok_or_else(bad)?;
+        let scale = scale.as_number().ok_or_else(bad)?;
+        let roots = self.roots.as_ref().ok_or("storage is not configured")?;
+        self.screen
+            .take_if(|screen| !screen.matches(&stills, scale));
+        let screen = self
+            .screen
+            .get_or_insert_with(|| Screen::new(stills, scale));
+        if let Err(e) = screen.draw(ctx, frame, layer, surface, roots) {
+            self.screen = None;
+            return Err(e);
         }
         Ok(false)
     }
@@ -110,10 +109,15 @@ fs.write screenshots:/"
 
     fn answer(&mut self, _: &mut Store, source: &str, args: &[Value]) -> Result<Answer, DataError> {
         match (source, args) {
-            ("picture", [surface, path]) => Ok(Answer::Later(Request::capture_canvas(
-                text(surface)?,
-                text(path)?,
-            ))),
+            ("picture", [path, target]) => {
+                let surface = text(target)?;
+                if !matches!(surface, INK | CROP) {
+                    return Err(DataError::BadArguments(format!(
+                        "unknown picture surface: {surface}"
+                    )));
+                }
+                Ok(Answer::Later(Request::capture_canvas(surface, text(path)?)))
+            }
             ("copy", [path]) => {
                 let item = clipboard::ClipboardItem {
                     image_png: Some(text(path)?.into()),
@@ -144,14 +148,18 @@ fs.write screenshots:/"
         &mut self,
         _: &mut Store,
         source: &str,
-        _: &[Value],
+        args: &[Value],
         outcome: Outcome,
     ) -> Result<Answer, DataError> {
-        match source {
-            "picture" => {
+        match (source, args) {
+            ("picture", [_, target]) => {
                 captured_image(&outcome).map_err(DataError::Unavailable)?;
+                let surface = text(target)?;
+                if !self.screen.as_ref().is_some_and(|s| s.complete(surface)) {
+                    return Err(DataError::Unavailable("picture is incomplete".into()));
+                }
             }
-            "copy" => clipboard::write_reply(&outcome)?,
+            ("copy", _) => clipboard::write_reply(&outcome)?,
             _ => {
                 storage::response(outcome).map_err(DataError::Unavailable)?;
             }
@@ -163,7 +171,6 @@ fs.write screenshots:/"
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shapes::DOMRect;
     use exact_runner::exact_canvas::list::{self, Op};
     use std::{fs, path::Path};
 
@@ -191,24 +198,54 @@ mod tests {
     }
 
     #[test]
-    fn pixelation_rejects_a_png_that_does_not_fit_its_capture() {
-        let scratch = std::env::temp_dir().join(format!("koma-size-{}", std::process::id()));
-        let mut still = black(&scratch);
-        still.height = 6.0;
-        let roots = StorageRoots::new("", "", &scratch);
-        assert!(Screen::read(&[still], &roots, 1.0).is_err());
-        fs::remove_file(scratch.join("black.png")).unwrap();
-        fs::remove_dir(scratch).unwrap();
-    }
-
-    #[test]
     fn pixelation_reads_a_capture_once_and_never_shows_an_earlier_one() {
         let scratch = std::env::temp_dir().join(format!("koma-{}", std::process::id()));
         let stills = [black(&scratch)];
         let mut koma = Koma::default();
-        assert!(koma.screen(&stills, 1.0).is_err());
+        let ctx = Context2d::new();
+        let images = exact_runner::exact_canvas::images_in(&ctx.env().images);
+        for path in ["app:/tmp/black.png", "app:/tmp/other.png"] {
+            images.answer(path, Ok((12, 12)), &[]);
+        }
+        let draw = |koma: &mut Koma, stills: &[ScreenCapture], scale: f64| {
+            let mark = Mark {
+                tool: crate::shapes::Tool::Pixelate,
+                x1: 24.0,
+                y1: 24.0,
+                ..Mark::default()
+            };
+            let args = [
+                vec![mark].to_value(),
+                DOMRect {
+                    x: 0.,
+                    y: 0.,
+                    width: 24.,
+                    height: 24.,
+                }
+                .to_value(),
+                stills.to_vec().to_value(),
+                Value::Number(scale),
+                DOMRect {
+                    width: 24.,
+                    height: 24.,
+                    ..Default::default()
+                }
+                .to_value(),
+            ];
+            let frame = Frame {
+                width: 24.0,
+                height: 24.0,
+                cause: exact_runner::exact_canvas::Causes::MOUNT,
+                ..Frame::default()
+            };
+            koma.draw_2d(INK, &args, &ctx, &frame)
+        };
+        assert!(draw(&mut koma, &stills, 1.0).is_err());
         koma.configure_storage("".into(), "".into(), scratch.clone())
             .unwrap();
+        let mut wrong_size = stills.clone();
+        wrong_size[0].height = 6.0;
+        assert!(draw(&mut koma, &wrong_size, 1.0).is_err());
         let path = scratch.join("black.png");
         let mut moved = stills.clone();
         moved[0].screen.client_rect.as_mut().unwrap().x = 12.0;
@@ -216,27 +253,49 @@ mod tests {
         other[0].path = "app:/tmp/other.png".into();
         for (changed, scale) in [(&stills, 2.0), (&moved, 1.0), (&other, 1.0)] {
             black(&scratch);
-            koma.screen(&stills, 1.0).unwrap();
+            draw(&mut koma, &stills, 1.0).unwrap();
             fs::remove_file(&path).unwrap();
-            assert!(koma.screen(&stills, 1.0).is_ok());
-            assert!(koma.screen(changed, scale).is_err());
-            assert!(koma.screen(&stills, 1.0).is_err());
+            assert!(draw(&mut koma, &stills, 1.0).is_ok());
+            assert!(draw(&mut koma, changed, scale).is_err());
+            assert!(draw(&mut koma, &stills, 1.0).is_err());
         }
         fs::remove_dir(&scratch).unwrap();
     }
 
     #[test]
-    fn the_desktop_canvas_is_cleared_where_no_still_lands() {
+    fn empty_space_is_cleared_once_and_export_reuses_the_bitmap() {
         let ctx = Context2d::new();
         let frame = Frame {
+            cause: exact_runner::exact_canvas::Causes::MOUNT,
             width: 300.0,
             height: 200.0,
             ..Default::default()
         };
         let stills = Vec::<ScreenCapture>::new().to_value();
-        Koma::default()
-            .draw_2d("screen", &[stills], &ctx, &frame)
+        let mut koma = Koma::default();
+        koma.configure_storage("".into(), "".into(), "".into())
             .unwrap();
+        let args = [
+            Vec::<Mark>::new().to_value(),
+            DOMRect {
+                x: 0.,
+                y: 0.,
+                width: 300.,
+                height: 200.,
+            }
+            .to_value(),
+            stills,
+            Value::Number(1.0),
+            DOMRect {
+                width: 300.,
+                height: 200.,
+                ..Default::default()
+            }
+            .to_value(),
+        ];
+        koma.draw_2d(INK, &args, &ctx, &frame).unwrap();
+        assert!(koma.screen.as_ref().unwrap().complete(INK));
+        assert!(!koma.screen.as_ref().unwrap().complete(CROP));
         let lists = ctx.take_lists();
         let first = list::records(&lists[0]).unwrap()[0];
         assert_eq!(first.op, Op::ClearRect);
@@ -244,5 +303,17 @@ mod tests {
             first.operands().collect::<Vec<_>>(),
             [0.0, 0.0, 300.0, 200.0]
         );
+        let capture = Frame {
+            cause: Default::default(),
+            ..frame
+        };
+        koma.draw_2d(INK, &args, &ctx, &capture).unwrap();
+        assert!(ctx.take_lists().is_empty());
+        koma.draw_2d(CROP, &args[..4], &ctx, &frame).unwrap();
+        assert!(koma.screen.as_ref().unwrap().complete(CROP));
+        assert!(koma.screen.as_ref().unwrap().complete(INK));
+        assert!(!ctx.take_lists().is_empty());
+        koma.draw_2d(CROP, &args[..4], &ctx, &capture).unwrap();
+        assert!(ctx.take_lists().is_empty());
     }
 }
