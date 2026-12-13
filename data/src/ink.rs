@@ -69,15 +69,13 @@ impl Screen {
     }
 
     fn new(stills: &[ScreenCapture], scale: f64) -> Screen {
-        let far = |edge: fn(&ScreenCapture, (usize, usize)) -> usize| {
-            stills
-                .iter()
-                .filter_map(|still| Some(edge(still, pixel_origin(still, scale)?)))
-                .max()
-                .unwrap_or(0)
-        };
-        let width_pixels = far(|still, (x, _)| x + still.width as usize);
-        let height_pixels = far(|still, (_, y)| y + still.height as usize);
+        let (mut width_pixels, mut height_pixels) = (0, 0);
+        for still in stills {
+            if let Some((x, y)) = pixel_origin(still, scale) {
+                width_pixels = width_pixels.max(x + still.width as usize);
+                height_pixels = height_pixels.max(y + still.height as usize);
+            }
+        }
         let cell_pixels = (CELL_POINTS * scale).round() as usize;
         let columns = width_pixels.div_ceil(cell_pixels);
         Screen {
