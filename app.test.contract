@@ -273,6 +273,7 @@ test "Undo and Redo put the typed text down first"
 test "a second command cannot redirect an outstanding copy"
   clock +1
   clock data
+  tap "stage" drag 200 100 from 50 60
   tap "Copy"
   tap "Save"
   expect sent picture times == 1
@@ -285,11 +286,191 @@ test "Copy delivers a picture of the selection"
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
+  expect layout "ink" width == 1440
+  expect layout "crop" width == 200
   tap "Copy"
   clock data
   clock settle
-  expect sent picture.0 == "ink"
+  expect sent picture.0 == "app:/tmp/freeze/picture.png"
+  expect sent picture.1 == "crop"
   expect state copied == true
+
+test "a small crop keeps its desktop while undoing and redoing a stroke"
+  clock +1
+  clock data
+  tap "stage" drag 300 180 from 50 60
+  tap "Line"
+  tap "stage" drag 100 20 from 100 120
+  expect layout "ink" height == 900
+  tap "Undo"
+  expect layout "ink" width == 1440
+  expect layout "crop" width == 300
+  tap "Redo"
+  expect layout "crop" height == 180
+  tap "Save"
+  clock data
+  clock settle
+  expect sent picture.0 == "app:/tmp/freeze/picture.png"
+  expect sent picture.1 == "crop"
+  expect state saved == true
+
+test "at fractional scale the pen uses the export canvas through undo and redo"
+  prefer extension screen-capture.screens=[{"left":0,"top":0,"width":1440,"height":900,"availLeft":0,"availTop":0,"availWidth":1440,"availHeight":900,"devicePixelRatio":1.5,"isPrimary":true,"isInternal":true,"label":"Agent display","clientRect":{"x":0,"y":0,"width":1440,"height":900}}]
+  clock +1
+  clock data
+  expect state scale == 1.5
+  tap "stage" drag 1200 700 from 50 60
+  tap "Pixelate"
+  tap "stage" drag 530 120 from 150 150
+  expect layout "ink" width == 1440
+  tap "Pen"
+  expect layout "ink" width == 1440
+  tap "stage" drag 320 140 from 150 120
+  expect layout "ink" width == 1200
+  expect state visibleInk.width == 1200
+  expect state visibleInk.height == 700
+  tap "Undo"
+  expect state marks.0.tool == "pixelate"
+  expect layout "ink" width == 1200
+  tap "Redo"
+  tap "Move"
+  expect layout "ink" width == 1200
+  tap "Save"
+  clock data
+  clock settle
+  expect sent picture.1 == "ink"
+  expect state saved == true
+
+test "a mark that crosses an edge is clipped until the selection grows to fit"
+  clock +1
+  clock data
+  tap "stage" drag 1000 700 from 50 60
+  tap "Line"
+  tap "stage" drag 980 30 from 150 130
+  expect tree missing "crop"
+  expect layout "ink" width == 1000
+  expect layout "ink" height == 700
+  tap "Undo"
+  expect layout "ink" width == 1000
+  tap "Move"
+  expect layout "ink" width == 1000
+  tap "Redo"
+  expect layout "ink" width == 1000
+  tap "stage" drag 150 0 from 1050 150
+  expect state w == 1150
+  expect layout "ink" width == 1150
+  expect state marks.0.x1 == 1130
+
+test "moving a marked crop or resizing one edge reuses a fixed preview and saves only the new bounds"
+  clock +1
+  clock data
+  tap "stage" drag 1120 600 from 100 70
+  tap "Pixelate"
+  tap "stage" drag 720 315 from 210 142
+  tap "Line"
+  tap "stage" drag 930 100 from 180 230
+  tap "stage" drag -700 0 from 1220 370 during "expect tree has \"adjustment\"" "expect state previewArea.width == 1440" "expect state inkMarks.length == 0" then 200 0 during "expect state previewArea.height == 600" "expect state previewArea.y == 70"
+  expect tree missing "adjustment"
+  expect layout "crop" width == 620
+  tap "stage" drag 0 -220 from 400 670 during "expect state previewArea.width == 620" "expect state previewArea.height == 900" "expect state previewArea.x == 100"
+  expect layout "crop" height == 380
+  tap "Move"
+  tap "stage" drag 36 44 from 240 220 during "expect state previewArea.width == 1440" "expect state previewArea.height == 900"
+  expect tree missing "adjustment"
+  expect state marks.1.x1 == 1110
+  expect layout "crop" width == 620
+  expect layout "crop" height == 380
+  tap "Save"
+  clock data
+  clock settle
+  expect sent picture.1 == "crop"
+  expect state saved == true
+
+test "a short stroke starts on a small canvas and can reach the entire selection"
+  clock +1
+  clock data
+  tap "stage" drag 1200 700 from 50 60
+  tap "Pen"
+  tap "stage" drag 50 40 from 150 160
+  expect state sketchW <= 600
+  expect state sketchH <= 600
+  expect tree missing "sketch"
+  expect tree has "ink"
+  tap "stage" drag 980 520 from 150 160
+  expect state sketchW == 1200
+  expect state sketchH == 700
+  expect state marks.1.x1 == 1130
+  tap "stage" drag 10 10 from 150 160
+  expect state sketchW <= 600
+
+test "shrinking a selection clips redactions in the existing bitmap and growing it reveals them"
+  clock +1
+  clock data
+  tap "stage" drag 1250 720 from 50 60
+  tap "Pixelate"
+  tap "stage" drag 1030 80 from 150 130
+  tap "stage" drag -350 0 from 1300 190
+  expect tree missing "crop"
+  expect state visibleInk.width == 900
+  expect layout "ink" width == 1440
+  tap "stage" drag -1 0 from 950 190
+  expect layout "crop" width == 899
+  expect layout "ink" width == 1440
+  expect state marks.0.x1 == 1180
+  tap "stage" drag 351 0 from 949 190
+  expect tree missing "crop"
+  expect state visibleInk.width == 1250
+  expect state marks.0.x1 == 1180
+
+test "redactions over a line use a separate draft until the line is undone"
+  clock +1
+  clock data
+  tap "stage" drag 1200 700 from 50 60
+  tap "Line"
+  tap "stage" drag 520 10 from 150 240
+  tap "Pixelate"
+  tap "stage" drag 570 180 from 125 120
+  expect state sketchW == 1200
+  expect state marks.1.tool == "pixelate"
+  tap "Undo"
+  tap "Undo"
+  tap "stage" drag 570 180 from 125 120
+  expect state sketchW <= 600
+  expect state marks.0.tool == "pixelate"
+  expect tree missing "sketch"
+
+test "an unmarked selection of a whole display reuses it, and text in progress is included"
+  prefer extension screen-capture.screens=[{"left":0,"top":0,"width":1440,"height":900,"availLeft":0,"availTop":0,"availWidth":1440,"availHeight":900,"devicePixelRatio":2,"isPrimary":true,"isInternal":true,"label":"Agent display","clientRect":{"x":0,"y":0,"width":1440,"height":900}}]
+  clock +1
+  clock data
+  tap "stage" drag 1440 900 from 0 0
+  expect state chosen == true
+  fail source save times 1
+  tap "Save"
+  clock data
+  clock settle
+  expect sent picture times == 0
+  expect sent save.0 == state frozen.captures.0.path
+  tap "Text"
+  tap "stage" drag 0 0 from 100 120
+  type "words" "Title"
+  tap "Copy"
+  clock data
+  clock settle
+  expect sent picture.0 == "app:/tmp/freeze/picture.png"
+  expect state copied == true
+
+test "a crop one point short of the display still excludes its last column"
+  clock +1
+  clock data
+  tap "stage" drag 1439 900 from 0 0
+  tap "Save"
+  clock data
+  clock settle
+  expect sent picture times == 1
+  expect sent picture.1 == "ink"
+  expect sent save.0 == "app:/tmp/freeze/picture.png"
+  expect state saved == true
 
 test "with no selection, Enter copies the whole desktop"
   clock +1
@@ -297,7 +478,27 @@ test "with no selection, Enter copies the whole desktop"
   type "stage" key "Enter"
   clock data
   clock settle
-  expect sent picture.0 == "screen"
+  expect sent picture times == 0
+  expect state copied == true
+
+test "a whole desktop spanning displays is composed before copying"
+  prefer extension screen-capture.screens=[{"left":0,"top":0,"width":720,"height":900,"availLeft":0,"availTop":0,"availWidth":720,"availHeight":900,"devicePixelRatio":2,"isPrimary":true,"isInternal":true,"label":"Left","clientRect":{"x":0,"y":0,"width":720,"height":900}},{"left":720,"top":0,"width":720,"height":900,"availLeft":720,"availTop":0,"availWidth":720,"availHeight":900,"devicePixelRatio":2,"isPrimary":false,"isInternal":false,"label":"Right","clientRect":{"x":720,"y":0,"width":720,"height":900}}]
+  prefer extension window-management.getScreenDetails={"screens":[{"left":0,"top":0,"width":720,"height":900,"availLeft":0,"availTop":0,"availWidth":720,"availHeight":900,"devicePixelRatio":2,"isPrimary":true,"isInternal":true,"label":"Left"},{"left":720,"top":0,"width":720,"height":900,"availLeft":720,"availTop":0,"availWidth":720,"availHeight":900,"devicePixelRatio":2,"isPrimary":false,"isInternal":false,"label":"Right"}],"currentScreen":{"left":0,"top":0,"width":720,"height":900,"availLeft":0,"availTop":0,"availWidth":720,"availHeight":900,"devicePixelRatio":2,"isPrimary":true,"isInternal":true,"label":"Left"}}
+  clock +1
+  clock data
+  tap "stage" drag 720 900 from 720 0
+  fail source save times 1
+  tap "Save"
+  clock data
+  clock settle
+  expect sent picture times == 0
+  expect sent save.0 == state frozen.captures.1.path
+  tap "stage" drag 1 1 from 90 80
+  expect state chosen == false
+  tap "Copy"
+  clock data
+  clock settle
+  expect sent picture.0 == "app:/tmp/freeze/picture.png"
   expect state copied == true
 
 test "after a click on a button, Enter copies and does not press it again"
@@ -389,6 +590,7 @@ test "a failed save clears when copying"
   clock data
   fail source save times 1
   tap "Save"
+  expect sent picture times == 0
   clock data
   clock settle
   expect text "failure" == "Couldn’t save the picture."
@@ -401,6 +603,7 @@ test "a failed save clears when copying"
 test "a failed picture can be taken again"
   clock +1
   clock data
+  tap "stage" drag 200 100 from 50 60
   fail source picture times 1
   tap "Copy"
   clock data
