@@ -19,6 +19,6 @@ body:
     id: version
     attributes:
       label: Koma and Windows version
-      placeholder: Koma 0.1.0, Windows 11 25H2
+      placeholder: Koma x.y.z, Windows 11 25H2
     validations:
       required: true
