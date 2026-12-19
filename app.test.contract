@@ -617,6 +617,7 @@ test "a failed picture can be taken again"
 
 test "Print Screen kept by Windows is told apart from Print Screen held by another app"
   prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "reserved"}
+  expect text "login" == "Start at login"
   clock +1
   clock data
   expect text "hotkey" == "Windows is keeping Print Screen for itself. In Settings, under Accessibility, Keyboard, turn off “Use the Print screen key to open screen capture”."
@@ -625,6 +626,17 @@ test "Print Screen kept by Windows is told apart from Print Screen held by anoth
   clock +1
   clock data
   expect text "hotkey" == "Another app is using Print Screen."
+
+test "an unsupported capture key does not imply another app holds it"
+  prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "unsupported"}
+  clock +1
+  clock data
+  expect text "hotkey" == "Koma couldn’t register Print Screen."
+  prefer extension global-shortcuts.globalShortcut={"registered": true}
+  reload
+  clock +1
+  clock data
+  expect tree missing "hotkey"
 
 test "a Mac has its own capture key, words, Redo and file name"
   prefer platform macos

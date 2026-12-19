@@ -2,7 +2,7 @@ use globalShortcut, globalshortcut, GlobalShortcut from "@exact/global-shortcuts
 use loginItemStatus, registerLoginItem, unregisterLoginItem, LoginItemStatus from "@exact/login-item"
 use getPointerPosition, PointerPosition, getScreenDetails, ScreenDetails from "@exact/window-management"
 use captureScreens, ScreenCaptures, ScreenCapture from "@exact/screen-capture"
-use hostOf, named from "./host.contract"
+use hostOf, captureKey, redoKeys, loginLabel, shortcutError, screenshotName from "./host.contract"
 use mag, clamp, snap, hit, Zone, resizeCursor, clockwiseHandles from "./selection.contract"
 use Toolbar, Tool, Kind, mover, red, medium, barHeight, cellRadius from "./toolbar.contract"
 
@@ -87,7 +87,7 @@ component Koma
   resource viewport = exactViewport() as shape Viewport
   resource page = exactPage() as shape Page
   resource time = exactTime() as shape Time
-  resource hotkey = globalShortcut(id="capture", keys=host.capture) as shape GlobalShortcut else empty()
+  resource hotkey = globalShortcut(id="capture", keys=captureKey(host)) as shape GlobalShortcut else empty()
   resource login = loginItemStatus() as shape LoginItemStatus else empty(state="unknown")
   // Answered again whenever a display comes, goes, moves or changes scale.
   resource displays = getScreenDetails() as shape ScreenDetails
@@ -147,7 +147,6 @@ component Koma
   derive placed = written.length == 0 ? marks : marks.concat(written)
   derive ahead = written.length > 0 ? [] : undone
   derive deliveryFailed = failed(pictured) or failed(copied) or failed(saved)
-  derive reserved = hotkey.reason == some("reserved")
   derive shown = chosen or drag == "select"
   derive marked = placed.length > 0
   derive sketchX = fullWidth ? x : max(x, snap(anchorX - sketchRadius(), scale))
@@ -381,7 +380,7 @@ component Koma
       send copied = copy(path)
     else if how == "save"
       copied = none
-      send saved = save(path, `screenshots:/${named(time.epochAtZero + performanceNow(), time.utcOffset, host)}`)
+      send saved = save(path, `screenshots:/${screenshotName(host, time.epochAtZero + performanceNow(), time.utcOffset)}`)
   action cancel
     if writing
       writing = false
@@ -432,7 +431,7 @@ component Koma
         row position="absolute" left=(roomX + barMargin()) width=(roomW - barMargin() * 2) top=barY pointer-events="none"
           box width=max(0, barCentringSpacer)
           Toolbar(dragging=busy, tool=tool, color=color, size=size, writing=writing,
-            undoable=marked, redoable=(ahead.length > 0), redoKeys=host.redoKeys,
+            undoable=marked, redoable=(ahead.length > 0), redoKeys=redoKeys(host),
             pickTool=pickTool, pickColor=pickColor, pickSize=pickSize, undo=undo, redo=redo, cancel=cancel, leave=leave)
           box width=max(0, -barCentringSpacer)
 
@@ -440,7 +439,7 @@ component Koma
           if leaving != "nowhere" and deliveryFailed
             text (leaving == "save" ? "Couldn’t save the picture." : "Couldn’t copy the picture.") testId="failure" class=Label border-radius=cellRadius() role="status"
           if current(hotkey) and not hotkey.registered
-            text (reserved ? host.captureKept : `Another app is using ${formatShortcut(host.capture)}.`) testId="hotkey" class=Label border-radius=cellRadius() role="status"
+            text shortcutError(host, formatShortcut(hotkey.keys), hotkey.reason) testId="hotkey" class=Label border-radius=cellRadius() role="status"
 
       // Exact ends this menu with Exit.
       button id="status" -exact-menu="status" popovertarget="app"
@@ -448,7 +447,7 @@ component Koma
       column id="app" popover="auto" role="menu" position="absolute" aria-label="Koma"
         button role="menuitemcheckbox" aria-checked=(login.state == "enabled") press=startAtLogin(login.state != "enabled")
           popovertarget="app" popovertargetaction="hide"
-          text host.atLogin testId="login"
+          text loginLabel(host) testId="login"
 
 component Shade
   props
