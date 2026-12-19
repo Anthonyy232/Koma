@@ -18,7 +18,8 @@ if (-not (Test-Path $exact)) {
 }
 $head = git -C $exact rev-parse --verify --quiet HEAD
 Invoke-Native git -C $exact diff --cached --exit-code --name-only
-$changes = git -C $exact diff --binary | git patch-id --verbatim
+$overlayDiff = Invoke-Native git -C $exact diff --binary
+$changes = $overlayDiff | git patch-id --verbatim
 $installedPatch = $patch
 $scratch = $null
 try {
