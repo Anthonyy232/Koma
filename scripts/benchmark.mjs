@@ -1,18 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 
 const app = resolve(import.meta.dir, "..");
 const check = process.argv.includes("--check");
 process.env.EXACT_FEEDBACK = "0";
-if (check && process.env.EXACT_WINDOWS_BIN) {
-  process.env.EXACT_WINDOWS_OUTPUT = dirname(process.env.EXACT_WINDOWS_BIN);
-  delete process.env.EXACT_WINDOWS_BIN;
-} else {
-  const out = resolve(app, process.env.CARGO_TARGET_DIR ?? "target", "koma-benchmark");
-  execFileSync(process.execPath, ["exact.mjs", "windows", "--out", out], { cwd: app, stdio: "inherit" });
-  process.env.EXACT_WINDOWS_BIN = resolve(out, "Koma.exe");
-}
+delete process.env.EXACT_WINDOWS_BIN;
+const out = resolve(app, process.env.CARGO_TARGET_DIR ?? "target", "koma-benchmark");
+process.env.EXACT_WINDOWS_OUTPUT = out;
+execFileSync(process.execPath, ["exact.mjs", "windows", "--out", out], { cwd: app, stdio: "inherit" });
 process.env.EXACT_PAINTER ??= "ink";
 const { open } = await import("../.exact/checkout/scripts/agent-session.mjs");
 
@@ -55,8 +51,10 @@ async function run(width, height, verifyResize = false) {
     await drag([61, 61], 305, 70);
     await drag([48, 50], width - 145, height - 190);
     const marked = performance.now();
-    const masked = (await s.op({ op: "state" })).canvas.find(c => c.surface === "ink");
-    assert.ok(masked);
+    const redacted = await s.op({ op: "state" });
+    assert.deepEqual(redacted.slots.marks.map(m => m.tool), ["pixelate", "pixelate"]);
+    const masked = redacted.canvas.find(c => c.surface === "ink");
+    assert.ok(masked && !masked.error && !masked.refused && !masked.brokenImages.length);
     const drawing = performance.now();
     await s.tap("Pen");
     await drag([90, 90], width - 245, 185, 240);

@@ -380,17 +380,12 @@ test "a short stroke starts on a small canvas and can reach the entire selection
   clock data
   tap "stage" drag 1200 700 from 50 60
   tap "Pen"
-  tap "stage" drag 50 40 from 150 160
-  expect state sketchW <= 600
-  expect state sketchH <= 600
+  tap "stage" drag 50 40 from 150 160 during "expect tree has \"sketch\"" "expect state sketchW <= 600" "expect state sketchH <= 600"
   expect tree missing "sketch"
   expect tree has "ink"
-  tap "stage" drag 980 520 from 150 160
-  expect state sketchW == 1200
-  expect state sketchH == 700
+  tap "stage" drag 980 520 from 150 160 during "expect tree has \"sketch\"" "expect state sketchW == 1200" "expect state sketchH == 700"
   expect state marks.1.x1 == 1130
-  tap "stage" drag 10 10 from 150 160
-  expect state sketchW <= 600
+  tap "stage" drag 10 10 from 150 160 during "expect tree has \"sketch\"" "expect state sketchW <= 600"
 
 test "shrinking a selection clips redactions in the existing bitmap and growing it reveals them"
   clock +1
@@ -418,13 +413,11 @@ test "redactions over a line use a separate draft until the line is undone"
   tap "Line"
   tap "stage" drag 520 10 from 150 240
   tap "Pixelate"
-  tap "stage" drag 570 180 from 125 120
-  expect state sketchW == 1200
+  tap "stage" drag 570 180 from 125 120 during "expect tree has \"sketch\""
   expect state marks.1.tool == "pixelate"
   tap "Undo"
   tap "Undo"
-  tap "stage" drag 570 180 from 125 120
-  expect state sketchW <= 600
+  tap "stage" drag 570 180 from 125 120 during "expect tree missing \"sketch\""
   expect state marks.0.tool == "pixelate"
   expect tree missing "sketch"
 

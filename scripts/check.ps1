@@ -7,9 +7,7 @@ $previousBin = $env:EXACT_WINDOWS_BIN
 Push-Location $root
 try {
     & $PSScriptRoot\lint.ps1
-    $windows = Join-Path $root 'target\koma-check'
-    Invoke-Native bun exact.mjs windows --out $windows
-    $env:EXACT_WINDOWS_BIN = Join-Path $windows 'Koma.exe'
+    $env:EXACT_WINDOWS_BIN = $null
     Invoke-Native bun exact.mjs test windows
     Invoke-Native bun scripts/benchmark.mjs --check
     Invoke-Native bun exact.mjs test rust
