@@ -270,18 +270,6 @@ test "Undo and Redo put the typed text down first"
   expect state writing == false
   expect state marks.1.text == "Hi"
 
-test "a second command cannot redirect an outstanding copy"
-  clock +1
-  clock data
-  tap "stage" drag 200 100 from 50 60
-  tap "Copy"
-  tap "Save"
-  expect sent picture times == 1
-  clock data
-  clock settle
-  expect state copied == true
-  expect sent save times == 0
-
 test "Copy delivers a picture of the selection"
   clock +1
   clock data
@@ -315,6 +303,7 @@ test "a small crop keeps its desktop while undoing and redoing a stroke"
   expect state saved == true
 
 test "at fractional scale the pen uses the export canvas through undo and redo"
+  prefer extension window-management.getScreenDetails={"screens":[{"left":0,"top":0,"width":1440,"height":900,"availLeft":0,"availTop":0,"availWidth":1440,"availHeight":900,"devicePixelRatio":1.5,"isPrimary":true,"isInternal":true,"label":"Agent display"}],"currentScreen":{"left":0,"top":0,"width":1440,"height":900,"availLeft":0,"availTop":0,"availWidth":1440,"availHeight":900,"devicePixelRatio":1.5,"isPrimary":true,"isInternal":true,"label":"Agent display"}}
   prefer extension screen-capture.screens=[{"left":0,"top":0,"width":1440,"height":900,"availLeft":0,"availTop":0,"availWidth":1440,"availHeight":900,"devicePixelRatio":1.5,"isPrimary":true,"isInternal":true,"label":"Agent display","clientRect":{"x":0,"y":0,"width":1440,"height":900}}]
   clock +1
   clock data
@@ -569,6 +558,8 @@ test "Save writes a picture, named by the local time"
   clock settle
   expect state saved == true
   expect sent save.1 == "screenshots:/Screenshot 2026-11-30 231531.png"
+  expect tree missing "stage"
+  expect sent forget times == 1
 
 test "a failed copy clears when saving"
   clock +1
@@ -579,6 +570,7 @@ test "a failed copy clears when saving"
   clock data
   clock settle
   expect text "failure" == "Couldn’t copy the picture."
+  expect sent forget times == 0
   tap "Save"
   expect tree missing "failure"
   clock data
@@ -594,6 +586,7 @@ test "a failed save clears when copying"
   clock data
   clock settle
   expect text "failure" == "Couldn’t save the picture."
+  expect sent forget times == 0
   tap "Copy"
   expect tree missing "failure"
   clock data
@@ -674,7 +667,7 @@ test "Linux has its own words and file name, and Windows' capture key and Redo"
   clock data
   expect sent save.1 == "screenshots:/Screenshot from 2026-11-30 23-15-31.png"
 
-test "the capture key starts the next capture clean"
+test "minimizing keeps a draft until the capture key starts a new picture"
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -690,11 +683,13 @@ test "the capture key starts the next capture clean"
   tap "Text"
   tap "stage" drag 0 0 from 100 100
   type "words" "Hi"
-  // Hidden: the nearest the driver comes to a window put away.
   prefer visibility-state hidden
+  clock data
+  expect sent forget times == 0
+  expect state marks.0.tool == "line"
+  expect state words == "Hi"
   tap listed globalShortcuts "capture"
   clock data
-  prefer visibility-state visible
   expect tree has "stage"
   expect tree missing "failure"
   expect state chosen == false
@@ -703,6 +698,38 @@ test "the capture key starts the next capture clean"
   expect state undone == []
   expect state writing == false
   expect state words == ""
+
+test "cancel and copy each clear the capture once, and the shortcut brings back a fresh one"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Line"
+  tap "stage" drag 50 20 from 100 100
+  tap "stage" drag 50 20 from 100 120
+  tap "Undo"
+  tap "Cancel"
+  clock data
+  clock settle
+  expect tree missing "stage"
+  expect state marks == []
+  expect state undone == []
+  expect sent forget.0 == "app:/tmp/freeze"
+  expect sent forget times == 1
+  expect state forgotten == true
+  tap listed globalShortcuts "capture"
+  clock data
+  clock +1
+  clock data
+  expect tree has "stage"
+  expect state chosen == false
+  expect sent captureScreens times == 2
+  tap "Copy"
+  clock data
+  clock settle
+  expect state copied == true
+  expect tree missing "stage"
+  expect sent forget times == 2
+  expect state forgotten == true
 
 test "the capture key leaves a capture under way alone"
   clock +1
@@ -719,6 +746,10 @@ test "a change of displays outdates the frozen desktop"
   prefer extension window-management.getScreenDetails={"screens": [{"left": 0, "top": 0, "width": 1440, "height": 900, "availLeft": 0, "availTop": 0, "availWidth": 1440, "availHeight": 900, "devicePixelRatio": 1.5, "isPrimary": true, "isInternal": true, "label": "Agent display"}], "currentScreen": {"left": 0, "top": 0, "width": 1440, "height": 900, "availLeft": 0, "availTop": 0, "availWidth": 1440, "availHeight": 900, "devicePixelRatio": 1.5, "isPrimary": true, "isInternal": true, "label": "Agent display"}}
   clock data
   expect state outdated == true
+  clock settle
+  expect tree missing "stage"
+  expect sent forget times == 1
+  expect state forgotten == true
 
 test "a capture that fails draws nothing, and the capture key tries again"
   fail source captureScreens times 1

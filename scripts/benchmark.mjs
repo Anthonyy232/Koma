@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
 const app = resolve(import.meta.dir, "..");
-const out = resolve(app, process.env.CARGO_TARGET_DIR ?? "target", "koma-benchmark");
+const check = process.argv.includes("--check");
 process.env.EXACT_FEEDBACK = "0";
-execFileSync(process.execPath, ["exact.mjs", "windows", "--out", out], { cwd: app, stdio: "inherit" });
-process.env.EXACT_WINDOWS_BIN = resolve(out, "Koma.exe");
+if (check && process.env.EXACT_WINDOWS_BIN) {
+  process.env.EXACT_WINDOWS_OUTPUT = dirname(process.env.EXACT_WINDOWS_BIN);
+  delete process.env.EXACT_WINDOWS_BIN;
+} else {
+  const out = resolve(app, process.env.CARGO_TARGET_DIR ?? "target", "koma-benchmark");
+  execFileSync(process.execPath, ["exact.mjs", "windows", "--out", out], { cwd: app, stdio: "inherit" });
+  process.env.EXACT_WINDOWS_BIN = resolve(out, "Koma.exe");
+}
 process.env.EXACT_PAINTER ??= "ink";
 const { open } = await import("../.exact/checkout/scripts/agent-session.mjs");
 
@@ -23,7 +29,7 @@ async function run(width, height, verifyResize = false) {
   const screen = { ...display, clientRect: { x: 0, y: 0, width, height } };
   let pid;
   const s = await open({
-    app, host: "windows", size: [width, height], storage: "koma-benchmark",
+    app, host: "windows", size: [width, height], storage: check ? "koma-check" : "koma-benchmark",
     env: { EXACT_AGENT_STORAGE_FRESH: "1", EXACT_SCALE: "1" },
     substitutes: {
       "screen-capture.screens": [screen],
@@ -37,7 +43,7 @@ async function run(width, height, verifyResize = false) {
       await s.tap("stage", { drag: { from, dx, dy, over } });
       await s.clock("data");
     };
-    const before = usage(pid);
+    const before = check ? null : usage(pid);
     const start = performance.now();
     await s.clock("+1");
     await s.clock("data");
@@ -77,6 +83,18 @@ async function run(width, height, verifyResize = false) {
       await s.pointer("up");
       await s.clock("data");
     }
+    if (check) {
+      const copy = await s.tap("Copy");
+      const save = await s.tap("Save");
+      assert.equal(save.clock, copy.clock);
+      await s.clock("data");
+      await s.clock("settle");
+      const { slots, sent } = await s.op({ op: "state" });
+      assert.equal(sent.picture.times, 1);
+      assert.equal(slots.copied, true);
+      assert.equal(sent.save, undefined, "Save redirected an outstanding copy");
+      return;
+    }
     const saving = performance.now();
     await s.tap("Save");
     await s.clock("data");
@@ -98,6 +116,7 @@ async function run(width, height, verifyResize = false) {
 
 for (const [width, height] of [[1920, 1080], [3840, 2160]]) {
   const warmup = await run(width, height, true);
+  if (check) continue;
   const runs = [];
   for (let i = 0; i < 5; ++i) {
     const { painter, ...sample } = await run(width, height);
