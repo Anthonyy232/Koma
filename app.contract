@@ -111,10 +111,7 @@ component Koma
   state anchorY = 0
   state resizeEdgeX = 0
   state resizeEdgeY = 0
-  state resizeFromX = 0
-  state resizeFromY = 0
-  state resizeFromW = 0
-  state resizeFromH = 0
+  state resizeFrom = DOMRect(x=0, y=0, width=0, height=0)
   state hoverX = 0
   state hoverY = 0
 
@@ -153,35 +150,35 @@ component Koma
   derive sketchY = fullHeight ? y : max(y, snap(anchorY - sketchRadius(), scale))
   derive sketchW = (fullWidth ? x + w : min(x + w, snap(anchorX + sketchRadius(), scale))) - sketchX
   derive sketchH = (fullHeight ? y + h : min(y + h, snap(anchorY + sketchRadius(), scale))) - sketchY
-  derive directRedaction = match first(draft) { case some(d) => d.tool == "pixelate" and not hasVectors(marks), case none => false }
+  derive vectors = hasVectors(marks)
+  derive directRedaction = match first(draft) { case some(d) => d.tool == "pixelate" and not vectors, case none => false }
   derive drawn = directRedaction ? marks.concat(draft.map(d => Mark(d, x1=clamp(d.x1, x, x + w), y1=clamp(d.y1, y, y + h)))) : marks
   derive busy = drag == "select" or drag == "move" or drag == "resize"
   derive desktop = DOMRect(x=0, y=0, width=viewport.width, height=viewport.height)
   derive selection = DOMRect(x=x, y=y, width=w, height=h)
   derive exporting = leaving != "nowhere" and not deliveryFailed and (pending(pictured) or pictured == some(true))
-  derive adjusting = chosen and busy and hasVectors(marks)
+  derive adjusting = chosen and busy and vectors
   derive fixedX = drag == "resize" and resizeEdgeX == 0
   derive fixedY = drag == "resize" and resizeEdgeY == 0
   derive previewArea = DOMRect(x=(fixedX ? x : 0), y=(fixedY ? y : 0), width=(fixedX ? w : desktop.width), height=(fixedY ? h : desktop.height))
   derive smallCrop = chosen and not busy and w * h * 2 < viewport.width * viewport.height
-  derive cropping = chosen and not busy and not smallCrop and selection != desktop and (exporting or hasVectors(marks) or hasVectors(undone))
+  derive cropping = chosen and not busy and not smallCrop and selection != desktop and (exporting or vectors or hasVectors(undone))
   derive backdropStills = cropping ? stills : []
   derive painted = cropping ? selection : desktop
   derive inkMarks = smallCrop or adjusting ? [] : drawn
   derive visibleInk = inkMarks.length > 0 ? selection : painted
   derive room = match pointer { case some(at) => at.screen.clientRect, case none => none }
-  derive roomX = match room { case some(r) => r.x, case none => 0 }
-  derive roomY = match room { case some(r) => r.y, case none => 0 }
-  derive roomW = match room { case some(r) => r.width, case none => viewport.width }
-  derive roomH = match room { case some(r) => r.height, case none => viewport.height }
-  derive barCentringSpacer = chosen and not busy ? 2 * (x + w / 2 - roomX - roomW / 2) : 0
-  derive barTop = roomY + barMargin()
-  derive barFoot = roomY + roomH - barMargin() - barHeight()
-  derive barY = not chosen or busy ? roomY + roomH - barHeight() - barRise() : clamp(y + h + barGap() <= barFoot ? y + h + barGap() : y - barGap() - barHeight() >= barTop ? y - barGap() - barHeight() : y + h - barGap() - barHeight(), barTop, barFoot)
+  derive display = match room { case some(r) => r, case none => desktop }
+  derive barCentringSpacer = chosen and not busy ? 2 * (x + w / 2 - display.x - display.width / 2) : 0
+  derive barTop = display.y + barMargin()
+  derive barFoot = display.y + display.height - barMargin() - barHeight()
+  derive barBelow = y + h + barGap()
+  derive barAbove = y - barGap() - barHeight()
+  derive barY = not chosen or busy ? display.y + display.height - barHeight() - barRise() : clamp(barBelow <= barFoot ? barBelow : barAbove >= barTop ? barAbove : y + h - barGap() - barHeight(), barTop, barFoot)
   derive hover = hit(hoverX, hoverY, x, y, w, h)
   derive aim = press(hover.zone, chosen, tool, marked, writing)
   derive cursor = match aim { case "nothing" => "default", case "select" => "crosshair", case "resize" => resizeCursor(hover.edgeX, hover.edgeY), case "move" => "move", case "write" => "text", case "draw" => "crosshair" }
-  derive labelAbove = y - labelRise() >= roomY + 4 and barY > y
+  derive labelAbove = y - labelRise() >= display.y + 4 and barY > y
 
   action heard
     if not live
@@ -255,10 +252,7 @@ component Koma
         drag = "resize"
         resizeEdgeX = target.edgeX
         resizeEdgeY = target.edgeY
-        resizeFromX = x
-        resizeFromY = y
-        resizeFromW = w
-        resizeFromH = h
+        resizeFrom = selection
       case "move"
         drag = "move"
         anchorX = px - x
@@ -293,10 +287,10 @@ component Koma
         x = clamp(px - anchorX, 0, viewport.width - w)
         y = clamp(py - anchorY, 0, viewport.height - h)
       case "resize"
-        let left = resizeEdgeX == -1 ? px : resizeFromX
-        let right = resizeEdgeX == 1 ? px : resizeFromX + resizeFromW
-        let top = resizeEdgeY == -1 ? py : resizeFromY
-        let bottom = resizeEdgeY == 1 ? py : resizeFromY + resizeFromH
+        let left = resizeEdgeX == -1 ? px : resizeFrom.x
+        let right = resizeEdgeX == 1 ? px : resizeFrom.x + resizeFrom.width
+        let top = resizeEdgeY == -1 ? py : resizeFrom.y
+        let bottom = resizeEdgeY == 1 ? py : resizeFrom.y + resizeFrom.height
         x = min(left, right)
         y = min(top, bottom)
         w = mag(right - left)
@@ -322,10 +316,10 @@ component Koma
       case "move"
       case "resize"
         if tooSmall
-          x = resizeFromX
-          y = resizeFromY
-          w = resizeFromW
-          h = resizeFromH
+          x = resizeFrom.x
+          y = resizeFrom.y
+          w = resizeFrom.width
+          h = resizeFrom.height
       case "draw"
         let meant = draft.filter(d => meantMark(d))
         if meant.length > 0
@@ -428,14 +422,14 @@ component Koma
             border="none" outline="none" background-color="transparent" color=color caret-color=color
             font-size=textSize(size) font-weight=600 line-height=textLine()
 
-        row position="absolute" left=(roomX + barMargin()) width=(roomW - barMargin() * 2) top=barY pointer-events="none"
+        row position="absolute" left=(display.x + barMargin()) width=(display.width - barMargin() * 2) top=barY pointer-events="none"
           box width=max(0, barCentringSpacer)
           Toolbar(dragging=busy, tool=tool, color=color, size=size, writing=writing,
             undoable=marked, redoable=(ahead.length > 0), redoKeys=redoKeys(host),
             pickTool=pickTool, pickColor=pickColor, pickSize=pickSize, undo=undo, redo=redo, cancel=cancel, leave=leave)
           box width=max(0, -barCentringSpacer)
 
-        column position="absolute" left=roomX width=roomW top=(roomY + 16) gap=8 align-items="center" pointer-events="none"
+        column position="absolute" left=display.x width=display.width top=(display.y + 16) gap=8 align-items="center" pointer-events="none"
           if leaving != "nowhere" and deliveryFailed
             text (leaving == "save" ? "Couldn’t save the picture." : "Couldn’t copy the picture.") testId="failure" class=Label border-radius=cellRadius() role="status"
           if current(hotkey) and not hotkey.registered

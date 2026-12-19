@@ -312,12 +312,11 @@ fn save(path: &str, rect: PixelRect, rgb: &[u8]) -> Result<(), String> {
 }
 
 fn clipboard_png(path: &str) -> Result<(), String> {
-    let name: Vec<u16> = "PNG".encode_utf16().chain(Some(0)).collect();
     let png = unsafe {
         if OpenClipboard(std::ptr::null_mut()) == 0 {
             return Err("the clipboard is busy".into());
         }
-        let handle = GetClipboardData(RegisterClipboardFormatW(name.as_ptr()));
+        let handle = GetClipboardData(RegisterClipboardFormatW(windows_sys::w!("PNG")));
         let data = GlobalLock(handle).cast::<u8>();
         let png = (!data.is_null()).then(|| {
             let bytes = std::slice::from_raw_parts(data, GlobalSize(handle)).to_vec();
