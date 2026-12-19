@@ -58,17 +58,17 @@ fn bounds(r: &DOMRect) -> [f64; 4] {
 }
 
 impl Layer {
-    fn erase(&self, mark: &Mark) -> Option<Change> {
+    fn erase(&self, mark: &Mark, visible: &DOMRect) -> Option<Change> {
         if matches!(mark.tool, Tool::Text | Tool::Move) {
             return None;
         }
-        let before @ [x0, y0, x1, y1] = mark_bounds(mark, &self.visible);
+        let before @ [x0, y0, x1, y1] = mark_bounds(mark, visible);
         let mut first = 0;
         for (index, prior) in self.marks.iter().enumerate() {
             if matches!(prior.tool, Tool::Text | Tool::Move) {
                 return None;
             }
-            let [left, top, right, bottom] = mark_bounds(prior, &self.visible);
+            let [left, top, right, bottom] = mark_bounds(prior, visible);
             if left >= x1 || top >= y1 || right <= x0 || bottom <= y0 {
                 continue;
             }
@@ -88,7 +88,7 @@ impl Layer {
         if self.region != old.region {
             return None;
         }
-        if self.visible != old.visible && !old.marks.is_empty() {
+        if self.visible != old.visible && !old.marks.is_empty() && !self.marks.is_empty() {
             if self.visible == self.region && self.marks.iter().any(|m| m.tool != Tool::Pixelate) {
                 return None;
             }
@@ -103,7 +103,7 @@ impl Layer {
         }
         let (last, earlier) = old.marks.split_last()?;
         if self.marks == earlier {
-            return self.erase(last);
+            return self.erase(last, &old.visible);
         }
         let (next, prefix) = self.marks.split_last()?;
         if last.tool != Tool::Pixelate || next.tool != Tool::Pixelate || earlier != prefix {
@@ -241,16 +241,17 @@ pub fn desktop(
     redraw: Option<&DOMRect>,
 ) -> Result<bool, DrawError> {
     let (left, top) = (region.x, region.y);
+    let area = redraw.unwrap_or(region);
     let env = ctx.env();
     let images = images_in(&env.images);
     let mut ready = true;
     ctx.set_image_smoothing_enabled(false);
     for still in stills {
         if let Some(rect) = &still.screen.client_rect {
-            if rect.x >= left + region.width
-                || rect.y >= top + region.height
-                || rect.x + rect.width <= left
-                || rect.y + rect.height <= top
+            if rect.x >= area.x + area.width
+                || rect.y >= area.y + area.height
+                || rect.x + rect.width <= area.x
+                || rect.y + rect.height <= area.y
             {
                 continue;
             }
@@ -466,6 +467,16 @@ mod tests {
             region: region.clone(),
         };
         let plain = layer(vec![mask.clone()]);
+        let mut clipped = layer(vec![mask.clone()]);
+        clipped.visible.width = 800.;
+        assert_eq!(
+            layer(vec![]).change(&clipped),
+            Some(Change::Resize {
+                first: 0,
+                before: [30., 40., 800., 540.],
+                after: [0.; 4]
+            })
+        );
         let pen = Mark {
             tool: Tool::Pen,
             stroke_width: 6.,
@@ -588,6 +599,22 @@ mod tests {
             let (ready, ops) = draw(cause, x, marks);
             assert!(ready && ops.contains(&Op::ClearRect) && ops.contains(&Op::DrawImage));
         }
+        let desktop_area = DOMRect {
+            width: 600.,
+            height: 200.,
+            ..Default::default()
+        };
+        let mut dirty = DOMRect {
+            x: 280.,
+            width: 20.,
+            height: 50.,
+            ..Default::default()
+        };
+        assert!(desktop(&ctx, &screen.stills, &desktop_area, Some(&dirty)).unwrap());
+        assert!(images.take_requests().is_empty());
+        dirty.width += 1.;
+        assert!(!desktop(&ctx, &screen.stills, &desktop_area, Some(&dirty)).unwrap());
+        assert_eq!(images.take_requests(), ["app:/tmp/other.png"]);
     }
 
     #[test]
