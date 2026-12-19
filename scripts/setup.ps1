@@ -6,6 +6,11 @@ if (-not $commit) { throw 'exact.mjs records no Exact commit' }
 
 . "$PSScriptRoot\native.ps1"
 
+git -C $root config --get core.hooksPath | Out-Null
+if ($LASTEXITCODE -eq 1) {
+    Invoke-Native git -C $root config --local core.hooksPath .githooks
+}
+
 $patch = Join-Path $root 'patches\exact-overlay.patch'
 if (-not (Test-Path $exact)) {
     Invoke-Native git init --quiet $exact
@@ -13,12 +18,13 @@ if (-not (Test-Path $exact)) {
 }
 $ErrorActionPreference = 'Continue'
 $head = git -C $exact rev-parse --verify --quiet HEAD
-git -C $exact apply --reverse --check $patch 2>&1 | Out-Null
-$patched = -not $LASTEXITCODE
-$changed = @(git -C $exact diff --name-only HEAD)
+$patched = $false
+if ($head -eq $commit) {
+    git -C $exact apply --reverse --check $patch 2>&1 | Out-Null
+    $patched = $LASTEXITCODE -eq 0 -and @(git -C $exact diff --name-only HEAD).Count -eq @(git -C $exact apply --numstat $patch).Count
+}
 $ErrorActionPreference = 'Stop'
-$checkoutIsStale = $head -ne $commit -or -not $patched -or $changed.Count -ne @(git -C $exact apply --numstat $patch).Count
-if ($checkoutIsStale) {
+if (-not $patched) {
     Invoke-Native git -C $exact fetch --depth 1 origin $commit
     Invoke-Native git -C $exact checkout --quiet --force FETCH_HEAD
     Invoke-Native git -C $exact apply --whitespace=nowarn $patch

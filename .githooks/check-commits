@@ -1,6 +1,5 @@
 #!/bin/sh
 hooks=$(dirname "$0")
-[ -f .pre-commit-config.yaml ] || git config core.hooksPath .githooks
 base=${COMMIT_BASE:-origin/main}
 git rev-parse --verify --quiet "$base^{commit}" > /dev/null || base=HEAD~1
 commits=$(git rev-list --no-merges "$base..HEAD" 2> /dev/null) || {
