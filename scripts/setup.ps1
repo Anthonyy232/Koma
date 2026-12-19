@@ -19,13 +19,27 @@ if (-not (Test-Path $exact)) {
 $head = git -C $exact rev-parse --verify --quiet HEAD
 Invoke-Native git -C $exact diff --cached --exit-code --name-only
 $changes = git -C $exact diff --binary | git patch-id --verbatim
-if ($changes -and $changes -cne (Get-Content -Encoding UTF8 $patch | git patch-id --verbatim)) {
-    throw 'Unexpected edits in vendor/exact. Preserve them before setup.'
-}
-if ($head -ne $commit) {
-    Invoke-Native git -C $exact fetch --depth 1 origin $commit
-    if ($changes) { Invoke-Native git -C $exact apply --reverse $patch }
-    Invoke-Native git -C $exact checkout --quiet --detach FETCH_HEAD
+$installedPatch = $patch
+$scratch = $null
+try {
+    if ($changes -and $head -ne $commit) {
+        $update = git -C $root log -1 --min-parents=1 --format=%H "-S$head" -- exact.mjs
+        if ($update) {
+            $scratch = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))
+            Invoke-Native git -C $root "--work-tree=$scratch" restore "--source=$update^" --worktree -- patches/exact-overlay.patch
+            $installedPatch = Join-Path $scratch 'patches\exact-overlay.patch'
+        }
+    }
+    if ($changes -and $changes -cne (Get-Content -Encoding UTF8 $installedPatch | git patch-id --verbatim)) {
+        throw 'Unexpected edits in vendor/exact. Preserve them before setup.'
+    }
+    if ($head -ne $commit) {
+        Invoke-Native git -C $exact fetch --depth 1 origin $commit
+        if ($changes) { Invoke-Native git -C $exact apply --reverse $installedPatch }
+        Invoke-Native git -C $exact checkout --quiet --detach FETCH_HEAD
+    }
+} finally {
+    if ($scratch) { Remove-Item -LiteralPath $scratch.FullName -Recurse -Force }
 }
 if (-not $changes -or $head -ne $commit) {
     Invoke-Native git -C $exact apply --whitespace=nowarn $patch
