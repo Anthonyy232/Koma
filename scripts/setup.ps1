@@ -16,17 +16,18 @@ if (-not (Test-Path $exact)) {
     Invoke-Native git init --quiet $exact
     Invoke-Native git -C $exact remote add origin https://github.com/expo/exact.git
 }
-$ErrorActionPreference = 'Continue'
 $head = git -C $exact rev-parse --verify --quiet HEAD
-$patched = $false
-if ($head -eq $commit) {
-    git -C $exact apply --reverse --check $patch 2>&1 | Out-Null
-    $patched = $LASTEXITCODE -eq 0 -and @(git -C $exact diff --name-only HEAD).Count -eq @(git -C $exact apply --numstat $patch).Count
+Invoke-Native git -C $exact diff --cached --exit-code --name-only
+$changes = git -C $exact diff --binary | git patch-id --verbatim
+if ($changes -and $changes -cne (Get-Content -Encoding UTF8 $patch | git patch-id --verbatim)) {
+    throw 'Unexpected edits in vendor/exact. Preserve them before setup.'
 }
-$ErrorActionPreference = 'Stop'
-if (-not $patched) {
+if ($head -ne $commit) {
     Invoke-Native git -C $exact fetch --depth 1 origin $commit
-    Invoke-Native git -C $exact checkout --quiet --force FETCH_HEAD
+    if ($changes) { Invoke-Native git -C $exact apply --reverse $patch }
+    Invoke-Native git -C $exact checkout --quiet --detach FETCH_HEAD
+}
+if (-not $changes -or $head -ne $commit) {
     Invoke-Native git -C $exact apply --whitespace=nowarn $patch
 }
 
