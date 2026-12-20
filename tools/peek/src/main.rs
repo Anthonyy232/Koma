@@ -138,7 +138,7 @@ fn perform(verb: &str, rest: &str, child: &mut Option<Child>) -> Result<(), Stri
             // Per point: a display waking mid-drag moves the window.
             let on_screen = |x: i32, y: i32| {
                 let mut point = POINT { x, y };
-                unsafe { ClientToScreen(koma(), &mut point) };
+                unsafe { ClientToScreen(largest_koma_window(), &mut point) };
                 point
             };
             for (x, y) in [(x, y), (x2, y2)] {
@@ -203,8 +203,7 @@ fn is_koma(window: HWND) -> bool {
     String::from_utf16_lossy(&name[..length as usize]).ends_with("Koma.exe")
 }
 
-/// Koma's largest: tooltips and their shadows are Koma's windows too.
-fn koma() -> HWND {
+fn largest_koma_window() -> HWND {
     unsafe extern "system" fn visit(window: HWND, largest: LPARAM) -> i32 {
         let (found, area) = &mut *(largest as *mut (HWND, i32));
         let mut rect = RECT::default();
