@@ -93,7 +93,7 @@ fn perform(verb: &str, rest: &str, child: &mut Option<Child>) -> Result<(), Stri
                 Some((path, crop)) => (path, desktop().crop(numbers(crop)?)?),
                 None => (rest, desktop()),
             };
-            save(path, rect, capture(rect)?)?;
+            shot(path, rect)?;
         }
         "clip" => clipboard_png(rest)?,
         "exit" | "kill" => {
@@ -138,7 +138,7 @@ fn perform(verb: &str, rest: &str, child: &mut Option<Child>) -> Result<(), Stri
             // Per point: a display waking mid-drag moves the window.
             let on_screen = |x: i32, y: i32| {
                 let mut point = POINT { x, y };
-                unsafe { ClientToScreen(koma(), &mut point) };
+                unsafe { ClientToScreen(largest_koma_window(), &mut point) };
                 point
             };
             for (x, y) in [(x, y), (x2, y2)] {
@@ -203,8 +203,7 @@ fn is_koma(window: HWND) -> bool {
     String::from_utf16_lossy(&name[..length as usize]).ends_with("Koma.exe")
 }
 
-/// Koma's largest: tooltips and their shadows are Koma's windows too.
-fn koma() -> HWND {
+fn largest_koma_window() -> HWND {
     unsafe extern "system" fn visit(window: HWND, largest: LPARAM) -> i32 {
         let (found, area) = &mut *(largest as *mut (HWND, i32));
         let mut rect = RECT::default();
@@ -285,32 +284,38 @@ fn press(keys: &[u16]) {
         .for_each(|&vk| key(vk, 0, KEYEVENTF_KEYUP));
 }
 
-fn save(path: &str, rect: PixelRect, bgra: Vec<u8>) -> Result<(), String> {
+fn pack_rgb(bgra: &mut [u8]) -> &[u8] {
+    let count = bgra.len() / 4;
+    for i in 0..count {
+        let p = i * 4;
+        let rgb = [bgra[p + 2], bgra[p + 1], bgra[p]];
+        bgra[3 * i..3 * i + 3].copy_from_slice(&rgb);
+    }
+    &bgra[..count * 3]
+}
+
+fn save(path: &str, rect: PixelRect, rgb: &[u8]) -> Result<(), String> {
     let PixelRect { width, height, .. } = rect;
-    let rgb: Vec<u8> = bgra
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .flat_map(|p| [p[2], p[1], p[0]])
-        .collect();
     let file = File::create(path).map_err(|why| format!("`{path}`: {why}"))?;
     let mut encoder = png::Encoder::new(BufWriter::new(file), width as u32, height as u32);
     encoder.set_color(png::ColorType::Rgb);
     encoder
         .write_header()
-        .and_then(|mut writer| writer.write_image_data(&rgb))
+        .and_then(|mut writer| {
+            writer.write_image_data(rgb)?;
+            writer.finish()
+        })
         .map_err(|why| format!("`{path}`: {why}"))?;
     println!("shot: {path} {width}x{height}");
     Ok(())
 }
 
 fn clipboard_png(path: &str) -> Result<(), String> {
-    let name: Vec<u16> = "PNG".encode_utf16().chain(Some(0)).collect();
     let png = unsafe {
         if OpenClipboard(std::ptr::null_mut()) == 0 {
             return Err("the clipboard is busy".into());
         }
-        let handle = GetClipboardData(RegisterClipboardFormatW(name.as_ptr()));
+        let handle = GetClipboardData(RegisterClipboardFormatW(windows_sys::w!("PNG")));
         let data = GlobalLock(handle).cast::<u8>();
         let png = (!data.is_null()).then(|| {
             let bytes = std::slice::from_raw_parts(data, GlobalSize(handle)).to_vec();
@@ -363,9 +368,12 @@ fn desktop() -> PixelRect {
     }
 }
 
-/// BGRA rows, top first; the alpha means nothing.
-fn capture(rect: PixelRect) -> Result<Vec<u8>, String> {
-    let mut pixels = vec![0u8; rect.width as usize * rect.height as usize * 4];
+fn shot(path: &str, rect: PixelRect) -> Result<(), String> {
+    let bytes = (rect.width as usize)
+        .checked_mul(rect.height as usize)
+        .and_then(|n| n.checked_mul(4))
+        .filter(|&n| n > 0 && n <= isize::MAX as usize)
+        .ok_or("invalid capture size")?;
     let info = BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: size_of::<BITMAPINFOHEADER>() as u32,
@@ -406,25 +414,36 @@ fn capture(rect: PixelRect) -> Result<Vec<u8>, String> {
                 SRCCOPY | CAPTUREBLT,
             ) != 0
             && GdiFlush() != 0;
-        if copied {
-            std::ptr::copy_nonoverlapping(bits.cast::<u8>(), pixels.as_mut_ptr(), pixels.len());
-        }
         if selected {
             SelectObject(memory, previous);
         }
-        DeleteObject(bitmap);
         DeleteDC(memory);
         ReleaseDC(std::ptr::null_mut(), screen);
-        if !copied {
-            return Err("could not capture the desktop".into());
-        }
+        let result = if copied {
+            let bgra = std::slice::from_raw_parts_mut(bits.cast::<u8>(), bytes);
+            save(path, rect, pack_rgb(bgra))
+        } else {
+            Err("could not capture the desktop".into())
+        };
+        DeleteObject(bitmap);
+        result
     }
-    Ok(pixels)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rgb_reuses_the_bitmap_and_ignores_the_unused_fourth_byte() {
+        let mut bgra = [
+            1, 2, 3, 0, 4, 5, 6, 255, 7, 8, 9, 40, 10, 11, 12, 13, 14, 15, 16, 17,
+        ];
+        let original = bgra.as_ptr();
+        let rgb = pack_rgb(&mut bgra);
+        assert_eq!(rgb.as_ptr(), original);
+        assert_eq!(rgb, [3, 2, 1, 6, 5, 4, 9, 8, 7, 12, 11, 10, 16, 15, 14]);
+    }
 
     #[test]
     fn crops_can_cross_the_origin_but_must_fit_the_virtual_desktop() {

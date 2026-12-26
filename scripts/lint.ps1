@@ -4,7 +4,6 @@ $failures = @()
 
 Push-Location $root
 try {
-    # Through git, for its sh.
     git -c alias.x='!sh .githooks/check-commits' x
     if ($LASTEXITCODE) { $failures += 'commits: see above' }
 
@@ -31,8 +30,9 @@ try {
 
     $failures += git grep -n -E '^\s*(- )?uses:' -- .github | Where-Object { $_ -notmatch 'uses: (\./|[^@\s]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$)' } |
         ForEach-Object { "${_}: pin an action to a full commit SHA and name its full version" }
-    $exactBun = [regex]::Match((Get-Content -Raw exact.mjs), '\.bun-(\d+\.\d+\.\d+)/').Groups[1].Value
-    if (-not (Select-String -Quiet -SimpleMatch "bun-version: $exactBun" .github/actions/setup/action.yml)) { $failures += "setup action: bun-version must be $exactBun, the one exact.mjs runs" }
+    $minimumBun = [regex]::Match((Get-Content -Raw exact.mjs), 'ensureBun\("(\d+\.\d+\.\d+)"\)').Groups[1].Value
+    $ciBun = [regex]::Match((Get-Content -Raw .github/actions/setup/action.yml), 'bun-version: (\d+\.\d+\.\d+)').Groups[1].Value
+    if (-not $minimumBun -or -not $ciBun -or [version]$ciBun -lt [version]$minimumBun) { $failures += "setup action: pin Bun at or above Exact's minimum ($minimumBun)" }
     foreach ($workflow in git ls-files .github/workflows) {
         $text = Get-Content -Raw $workflow
         if ([regex]::Matches($text, '(?m)^\s+runs-on:').Count -ne [regex]::Matches($text, '(?m)^\s+timeout-minutes:').Count) { $failures += "${workflow}: every job needs timeout-minutes" }

@@ -2,7 +2,7 @@ use globalShortcut, globalshortcut, GlobalShortcut from "@exact/global-shortcuts
 use loginItemStatus, registerLoginItem, unregisterLoginItem, LoginItemStatus from "@exact/login-item"
 use getPointerPosition, PointerPosition, getScreenDetails, ScreenDetails from "@exact/window-management"
 use captureScreens, ScreenCaptures, ScreenCapture from "@exact/screen-capture"
-use hostOf, named from "./host.contract"
+use hostOf, captureKey, redoKeys, loginLabel, shortcutError, screenshotName from "./host.contract"
 use mag, clamp, snap, hit, Zone, resizeCursor, clockwiseHandles from "./selection.contract"
 use Toolbar, Tool, Kind, mover, red, medium, barHeight, cellRadius from "./toolbar.contract"
 
@@ -39,6 +39,12 @@ shape Mark
   text: string
 
 fn stillScale(still: ScreenCapture): number = match still.screen.clientRect { case some(rect) => still.width / rect.width, case none => still.screen.devicePixelRatio }
+fn fits(still: ScreenCapture, x: number, y: number, w: number, h: number, scale: number): bool = match still.screen.clientRect {
+  case some(rect) => round(rect.x * scale) == round(x * scale) and round(rect.y * scale) == round(y * scale) and
+    round(w * scale) == still.width and round(h * scale) == still.height and
+    round(rect.width * scale) == still.width and round(rect.height * scale) == still.height,
+  case none => false
+}
 fn layout(left: number, top: number, width: number, height: number, ratio: number): string = `${left},${top} ${width}x${height} @${ratio}`
 fn textSize(size: number): number = size * 4 + 8
 fn textLine(): number = 1.3
@@ -61,6 +67,10 @@ fn pressWithTool(tool: Kind): Press = match tool.name { case "move" => "move", c
 fn pressOn(at: Zone, tool: Kind, marked: bool): Press = match at { case "outside" => marked ? "nothing" : "select", case "frame" => "resize", case "inside" => pressWithTool(tool) }
 fn press(at: Zone, chosen: bool, tool: Kind, marked: bool, writing: bool): Press = writing ? "nothing" : not chosen ? "select" : pressOn(at, tool, marked)
 fn minSelection(): number = 4
+fn sketchRadius(): number = 384
+fn markPadding(): number = 24
+fn withinSketch(p: number, origin: number): bool = mag(p - origin) <= sketchRadius() - markPadding()
+fn hasVectors(items: Mark[]): bool = items.map(m => m.tool != "pixelate").includes(true)
 fn extend(d: Mark, px: number, py: number): Mark = px == d.x1 and py == d.y1 ? d : Mark(d, x1=px, y1=py, path=(d.tool == "pen" ? d.path.concat([Point(x=px, y=py)]) : d.path))
 fn meantMark(d: Mark): bool = d.tool == "pen" or d.tool == "line" or (d.tool == "pixelate" ? d.x1 != d.x0 and d.y1 != d.y0 : d.x1 != d.x0 or d.y1 != d.y0)
 
@@ -77,7 +87,7 @@ component Koma
   resource viewport = exactViewport() as shape Viewport
   resource page = exactPage() as shape Page
   resource time = exactTime() as shape Time
-  resource hotkey = globalShortcut(id="capture", keys=host.capture) as shape GlobalShortcut else empty()
+  resource hotkey = globalShortcut(id="capture", keys=captureKey(host)) as shape GlobalShortcut else empty()
   resource login = loginItemStatus() as shape LoginItemStatus else empty(state="unknown")
   // Answered again whenever a display comes, goes, moves or changes scale.
   resource displays = getScreenDetails() as shape ScreenDetails
@@ -101,10 +111,7 @@ component Koma
   state anchorY = 0
   state resizeEdgeX = 0
   state resizeEdgeY = 0
-  state resizeFromX = 0
-  state resizeFromY = 0
-  state resizeFromW = 0
-  state resizeFromH = 0
+  state resizeFrom = DOMRect(x=0, y=0, width=0, height=0)
   state hoverX = 0
   state hoverY = 0
 
@@ -114,6 +121,8 @@ component Koma
   state marks: Mark[] = []
   state undone: Mark[] = []
   state draft: Mark[] = []
+  state fullWidth = false
+  state fullHeight = false
   state writing = false
   state tx = 0
   state ty = 0
@@ -125,33 +134,51 @@ component Koma
   derive nextShowing = page.persisted ? page.restores + 1 : page.restores
   derive live = frozenShowing == page.restores and visible
   derive shownWithoutCapture = visible and not live
-  derive stills = match frozen { case some(desktop) => desktop.captures, case none => [] }
+  derive stills = match frozen { case some(captured) => captured.captures, case none => [] }
   // One scale for every still: so on Windows; a Mac's displays each have their own.
   derive scale = match first(stills) { case some(still) => stillScale(still), case none => 1 }
   derive frozenLayout = stills.map(s => layout(s.screen.left, s.screen.top, s.screen.width, s.screen.height, s.screen.devicePixelRatio))
   derive nowLayout = displays.screens.map(d => layout(d.left, d.top, d.width, d.height, d.devicePixelRatio))
   derive outdated = nowLayout.length != frozenLayout.length or frozenLayout.map(l => nowLayout.includes(l)).includes(false)
   derive written = words == "" ? [] : [Mark(tool="text", color=color, strokeWidth=0, fontSize=textSize(size), x0=tx, y0=ty, x1=tx, y1=ty, path=[], text=words)]
-  derive placed = marks.concat(written)
+  derive placed = written.length == 0 ? marks : marks.concat(written)
   derive ahead = written.length > 0 ? [] : undone
   derive deliveryFailed = failed(pictured) or failed(copied) or failed(saved)
-  derive reserved = hotkey.reason == some("reserved")
   derive shown = chosen or drag == "select"
   derive marked = placed.length > 0
+  derive sketchX = fullWidth ? x : max(x, snap(anchorX - sketchRadius(), scale))
+  derive sketchY = fullHeight ? y : max(y, snap(anchorY - sketchRadius(), scale))
+  derive sketchW = (fullWidth ? x + w : min(x + w, snap(anchorX + sketchRadius(), scale))) - sketchX
+  derive sketchH = (fullHeight ? y + h : min(y + h, snap(anchorY + sketchRadius(), scale))) - sketchY
+  derive vectors = hasVectors(marks)
+  derive directRedaction = match first(draft) { case some(d) => d.tool == "pixelate" and not vectors, case none => false }
+  derive drawn = directRedaction ? marks.concat(draft.map(d => Mark(d, x1=clamp(d.x1, x, x + w), y1=clamp(d.y1, y, y + h)))) : marks
   derive busy = drag == "select" or drag == "move" or drag == "resize"
+  derive desktop = DOMRect(x=0, y=0, width=viewport.width, height=viewport.height)
+  derive selection = DOMRect(x=x, y=y, width=w, height=h)
+  derive exporting = leaving != "nowhere" and not deliveryFailed and (pending(pictured) or pictured == some(true))
+  derive adjusting = chosen and busy and vectors
+  derive fixedX = drag == "resize" and resizeEdgeX == 0
+  derive fixedY = drag == "resize" and resizeEdgeY == 0
+  derive previewArea = DOMRect(x=(fixedX ? x : 0), y=(fixedY ? y : 0), width=(fixedX ? w : desktop.width), height=(fixedY ? h : desktop.height))
+  derive smallCrop = chosen and not busy and w * h * 2 < viewport.width * viewport.height
+  derive cropping = chosen and not busy and not smallCrop and selection != desktop and (exporting or vectors or hasVectors(undone))
+  derive backdropStills = cropping ? stills : []
+  derive painted = cropping ? selection : desktop
+  derive inkMarks = smallCrop or adjusting ? [] : drawn
+  derive visibleInk = inkMarks.length > 0 ? selection : painted
   derive room = match pointer { case some(at) => at.screen.clientRect, case none => none }
-  derive roomX = match room { case some(r) => r.x, case none => 0 }
-  derive roomY = match room { case some(r) => r.y, case none => 0 }
-  derive roomW = match room { case some(r) => r.width, case none => viewport.width }
-  derive roomH = match room { case some(r) => r.height, case none => viewport.height }
-  derive barCentringSpacer = chosen ? 2 * (x + w / 2 - roomX - roomW / 2) : 0
-  derive barTop = roomY + barMargin()
-  derive barFoot = roomY + roomH - barMargin() - barHeight()
-  derive barY = not chosen ? roomY + roomH - barHeight() - barRise() : clamp(y + h + barGap() <= barFoot ? y + h + barGap() : y - barGap() - barHeight() >= barTop ? y - barGap() - barHeight() : y + h - barGap() - barHeight(), barTop, barFoot)
+  derive display = match room { case some(r) => r, case none => desktop }
+  derive barCentringSpacer = chosen and not busy ? 2 * (x + w / 2 - display.x - display.width / 2) : 0
+  derive barTop = display.y + barMargin()
+  derive barFoot = display.y + display.height - barMargin() - barHeight()
+  derive barBelow = y + h + barGap()
+  derive barAbove = y - barGap() - barHeight()
+  derive barY = not chosen or busy ? display.y + display.height - barHeight() - barRise() : clamp(barBelow <= barFoot ? barBelow : barAbove >= barTop ? barAbove : y + h - barGap() - barHeight(), barTop, barFoot)
   derive hover = hit(hoverX, hoverY, x, y, w, h)
   derive aim = press(hover.zone, chosen, tool, marked, writing)
   derive cursor = match aim { case "nothing" => "default", case "select" => "crosshair", case "resize" => resizeCursor(hover.edgeX, hover.edgeY), case "move" => "move", case "write" => "text", case "draw" => "crosshair" }
-  derive labelAbove = y - labelRise() >= roomY + 4 and barY > y
+  derive labelAbove = y - labelRise() >= display.y + 4 and barY > y
 
   action heard
     if not live
@@ -165,11 +192,7 @@ component Koma
     w = 0
     h = 0
     drag = "idle"
-    marks = []
-    undone = []
-    draft = []
-    writing = false
-    words = ""
+    clearMarks()
     leaving = "nowhere"
     send pointer = getPointerPosition()
     frozenShowing = nextShowing
@@ -189,7 +212,11 @@ component Koma
 
   task forgetWhenPutAway when page.persisted key=page.restores
     change(forget)
+  action clearMarks
+    put([], [])
+    draft = []
   action forget
+    clearMarks()
     send forgotten = forget(folder())
 
   action startAtLogin(start: bool)
@@ -225,10 +252,7 @@ component Koma
         drag = "resize"
         resizeEdgeX = target.edgeX
         resizeEdgeY = target.edgeY
-        resizeFromX = x
-        resizeFromY = y
-        resizeFromW = w
-        resizeFromH = h
+        resizeFrom = selection
       case "move"
         drag = "move"
         anchorX = px - x
@@ -240,13 +264,18 @@ component Koma
         words = ""
       case "draw"
         drag = "draw"
+        anchorX = px
+        anchorY = py
+        fullWidth = false
+        fullHeight = false
         draft = [Mark(tool=tool.name, color=color, strokeWidth=size, fontSize=0, x0=px, y0=py, x1=px, y1=py, path=[], text="")]
 
   action move(e: PointerEvent)
     let px = snap(e.offsetX, scale)
     let py = snap(e.offsetY, scale)
-    hoverX = px
-    hoverY = py
+    if chosen or drag == "select"
+      hoverX = px
+      hoverY = py
     match drag
       case "idle"
       case "select"
@@ -258,15 +287,20 @@ component Koma
         x = clamp(px - anchorX, 0, viewport.width - w)
         y = clamp(py - anchorY, 0, viewport.height - h)
       case "resize"
-        let left = resizeEdgeX == -1 ? px : resizeFromX
-        let right = resizeEdgeX == 1 ? px : resizeFromX + resizeFromW
-        let top = resizeEdgeY == -1 ? py : resizeFromY
-        let bottom = resizeEdgeY == 1 ? py : resizeFromY + resizeFromH
+        let left = resizeEdgeX == -1 ? px : resizeFrom.x
+        let right = resizeEdgeX == 1 ? px : resizeFrom.x + resizeFrom.width
+        let top = resizeEdgeY == -1 ? py : resizeFrom.y
+        let bottom = resizeEdgeY == 1 ? py : resizeFrom.y + resizeFrom.height
         x = min(left, right)
         y = min(top, bottom)
         w = mag(right - left)
         h = mag(bottom - top)
       case "draw"
+        if not directRedaction
+          if not fullWidth and not withinSketch(px, anchorX)
+            fullWidth = true
+          if not fullHeight and not withinSketch(py, anchorY)
+            fullHeight = true
         draft = draft.map(d => extend(d, px, py))
 
   action up
@@ -282,10 +316,10 @@ component Koma
       case "move"
       case "resize"
         if tooSmall
-          x = resizeFromX
-          y = resizeFromY
-          w = resizeFromW
-          h = resizeFromH
+          x = resizeFrom.x
+          y = resizeFrom.y
+          w = resizeFrom.width
+          h = resizeFrom.height
       case "draw"
         let meant = draft.filter(d => meantMark(d))
         if meant.length > 0
@@ -293,7 +327,8 @@ component Koma
           undone = []
         draft = []
     drag = "idle"
-    send pointer = getPointerPosition()
+    if stills.length > 1 or room != some(desktop)
+      send pointer = getPointerPosition()
     if writing
       focus("words")
 
@@ -319,17 +354,27 @@ component Koma
     put(placed.concat(ahead.slice(-1)), ahead.slice(0, -1))
 
   action leave(how: enum<"copy", "save">)
-    if drag == "idle" and (leaving == "nowhere" or deliveryFailed)
+    if drag == "idle" and stills.length > 0 and (leaving == "nowhere" or deliveryFailed)
+      let original = first(stills.filter(s => chosen ? not marked and fits(s, x, y, w, h, scale) : stills.length == 1))
       write()
       leaving = how
-      copied = none
-      saved = none
-      send pictured = picture(chosen ? "ink" : "screen", picturePath())
+      match original
+        case some(still)
+          pictured = none
+          sendPicture(how, still.path)
+        case none
+          copied = none
+          saved = none
+          send pictured = picture(picturePath(), smallCrop ? "crop" : "ink")
   action deliver
-    if leaving == "copy"
-      send copied = copy(picturePath())
-    else
-      send saved = save(picturePath(), `screenshots:/${named(time.epochAtZero + performanceNow(), time.utcOffset, host)}`)
+    sendPicture(leaving, picturePath())
+  action sendPicture(how: enum<"nowhere", "copy", "save">, path: string)
+    if how == "copy"
+      saved = none
+      send copied = copy(path)
+    else if how == "save"
+      copied = none
+      send saved = save(path, `screenshots:/${screenshotName(host, time.epochAtZero + performanceNow(), time.utcOffset)}`)
   action cancel
     if writing
       writing = false
@@ -342,14 +387,22 @@ component Koma
   view
     main position="relative" width="100%" height="100%" overflow="hidden" globalshortcut=heard
       if live
-        canvas surface=screen(stills) position="absolute" left=0 top=0 width="100%" height="100%"
-        box position="absolute" left=0 right=0 top=0 height=y background-color="shade"
-        box position="absolute" left=0 right=0 top=(y + h) bottom=0 background-color="shade"
-        box position="absolute" left=0 top=y width=x height=h background-color="shade"
-        box position="absolute" left=(x + w) right=0 top=y height=h background-color="shade"
+        canvas surface=ink(inkMarks, painted, stills, scale, visibleInk) testId="ink" position="absolute"
+          left=painted.x top=painted.y width=painted.width height=painted.height
+        if adjusting
+          box position="absolute" left=x top=y width=w height=h overflow="hidden"
+            canvas surface=crop(marks, previewArea, stills, scale) testId="adjustment" position="absolute"
+              left=(previewArea.x - x) top=(previewArea.y - y) width=previewArea.width height=previewArea.height
+        if smallCrop
+          canvas surface=crop(drawn, selection, stills, scale) testId="crop" position="absolute" left=x top=y width=w height=h
+        Shade(area=DOMRect(x=0, y=0, width=viewport.width, height=y), stills=backdropStills)
+        Shade(area=DOMRect(x=0, y=y + h, width=viewport.width, height=viewport.height - (y + h)), stills=backdropStills)
+        Shade(area=DOMRect(x=0, y=y, width=x, height=h), stills=backdropStills)
+        Shade(area=DOMRect(x=x + w, y=y, width=viewport.width - (x + w), height=h), stills=backdropStills)
 
         if shown
-          canvas surface=ink(marks.concat(draft), x, y, stills, scale) position="absolute" left=x top=y width=w height=h
+          if draft.length > 0 and not directRedaction
+            canvas surface=sketch(draft, DOMRect(x=sketchX, y=sketchY, width=sketchW, height=sketchH), stills, scale) testId="sketch" position="absolute" left=sketchX top=sketchY width=sketchW height=sketchH
           box position="absolute" left=(x - 1) top=(y - 1) width=(w + 2) height=(h + 2) box-sizing="border-box"
             border="1px solid hud.ink" box-shadow="0 0 0 1px shade"
           text `${round(w * scale)} × ${round(h * scale)}` class=Label border-radius=cellRadius()
@@ -369,18 +422,18 @@ component Koma
             border="none" outline="none" background-color="transparent" color=color caret-color=color
             font-size=textSize(size) font-weight=600 line-height=textLine()
 
-        row position="absolute" left=(roomX + barMargin()) width=(roomW - barMargin() * 2) top=barY pointer-events="none"
+        row position="absolute" left=(display.x + barMargin()) width=(display.width - barMargin() * 2) top=barY pointer-events="none"
           box width=max(0, barCentringSpacer)
           Toolbar(dragging=busy, tool=tool, color=color, size=size, writing=writing,
-            undoable=marked, redoable=(ahead.length > 0), redoKeys=host.redoKeys,
+            undoable=marked, redoable=(ahead.length > 0), redoKeys=redoKeys(host),
             pickTool=pickTool, pickColor=pickColor, pickSize=pickSize, undo=undo, redo=redo, cancel=cancel, leave=leave)
           box width=max(0, -barCentringSpacer)
 
-        column position="absolute" left=roomX width=roomW top=(roomY + 16) gap=8 align-items="center" pointer-events="none"
+        column position="absolute" left=display.x width=display.width top=(display.y + 16) gap=8 align-items="center" pointer-events="none"
           if leaving != "nowhere" and deliveryFailed
             text (leaving == "save" ? "Couldn’t save the picture." : "Couldn’t copy the picture.") testId="failure" class=Label border-radius=cellRadius() role="status"
           if current(hotkey) and not hotkey.registered
-            text (reserved ? host.captureKept : `Another app is using ${formatShortcut(host.capture)}.`) testId="hotkey" class=Label border-radius=cellRadius() role="status"
+            text shortcutError(host, formatShortcut(hotkey.keys), hotkey.reason) testId="hotkey" class=Label border-radius=cellRadius() role="status"
 
       // Exact ends this menu with Exit.
       button id="status" -exact-menu="status" popovertarget="app"
@@ -388,4 +441,14 @@ component Koma
       column id="app" popover="auto" role="menu" position="absolute" aria-label="Koma"
         button role="menuitemcheckbox" aria-checked=(login.state == "enabled") press=startAtLogin(login.state != "enabled")
           popovertarget="app" popovertargetaction="hide"
-          text host.atLogin testId="login"
+          text loginLabel(host) testId="login"
+
+component Shade
+  props
+    area: DOMRect
+    stills: ScreenCapture[]
+  view
+    if area.width > 0 and area.height > 0
+      if stills.length > 0
+        canvas surface=backdrop(stills, area) position="absolute" left=area.x top=area.y width=area.width height=area.height
+      box position="absolute" left=area.x top=area.y width=area.width height=area.height background-color="shade"

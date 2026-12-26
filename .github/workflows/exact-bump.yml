@@ -30,11 +30,11 @@ jobs:
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Find the newest upstream commit
+      - name: Find the newest Exact 2 release commit
         id: upstream
         run: |
           pinned=$(sed -n 's/^const commit = "\([0-9a-f]\{40\}\)";$/\1/p' exact.mjs)
-          newest=$(git ls-remote https://github.com/expo/exact.git refs/heads/main | cut -f1)
+          newest=$(git ls-remote --exit-code https://github.com/expo/exact.git refs/heads/exact2-release | cut -f1)
           echo "newest=$newest" >> "$GITHUB_OUTPUT"
           echo "title=build: move exact to ${newest:0:8}" >> "$GITHUB_OUTPUT"
           issue=$(gh issue list --state open --search "in:title \"$ISSUE_TITLE\"" --json number,title --jq ".[] | select(.title == \"$ISSUE_TITLE\") | .number")
@@ -49,11 +49,14 @@ jobs:
         id: setup
         if: steps.upstream.outputs.moved
         uses: ./.github/actions/setup
-      - name: Run the checks
+      - name: Refresh the Cargo lockfile and run the checks
         id: checks
         if: steps.upstream.outputs.moved
         shell: pwsh
-        run: scripts/check.ps1
+        run: |
+          . ./scripts/native.ps1
+          Invoke-Native bun exact.mjs lock
+          ./scripts/check.ps1
       - name: Open or update the pull request
         if: steps.upstream.outputs.moved
         env:
@@ -86,7 +89,7 @@ jobs:
           ISSUE: ${{ steps.upstream.outputs.issue }}
         run: |
           if [ "$SETUP" = failure ]; then step='fetching Exact and applying patches/exact-overlay.patch'
-          elif [ "$CHECKS" = failure ]; then step='the checks (scripts/check.ps1)'
+          elif [ "$CHECKS" = failure ]; then step='refreshing Cargo.lock and running the checks'
           else step='opening the pull request'; fi
           body="Moving the Exact pin to expo/exact@$NEWEST fails at $step: $RUN_URL"
           if [ -n "$ISSUE" ]; then
