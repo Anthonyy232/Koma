@@ -140,7 +140,10 @@ component Koma
   derive frozenLayout = stills.map(s => layout(s.screen.left, s.screen.top, s.screen.width, s.screen.height, s.screen.devicePixelRatio))
   derive nowLayout = displays.screens.map(d => layout(d.left, d.top, d.width, d.height, d.devicePixelRatio))
   derive outdated = nowLayout.length != frozenLayout.length or frozenLayout.map(l => nowLayout.includes(l)).includes(false)
-  derive written = words == "" ? [] : [Mark(tool="text", color=color, strokeWidth=0, fontSize=textSize(size), x0=tx, y0=ty, x1=tx, y1=ty, path=[], text=words)]
+  derive fontSize = textSize(size)
+  derive fieldHeight = fontSize * textLine()
+  derive textCenter = ty + fontSize / 2
+  derive written = words == "" ? [] : [Mark(tool="text", color=color, strokeWidth=0, fontSize=fontSize, x0=tx, y0=textCenter, x1=tx, y1=textCenter, path=[], text=words)]
   derive placed = written.length == 0 ? marks : marks.concat(written)
   derive ahead = written.length > 0 ? [] : undone
   derive deliveryFailed = failed(pictured) or failed(copied) or failed(saved)
@@ -418,9 +421,9 @@ component Koma
 
         if writing
           input id="words" testId="words" value=words input=typed submit=write aria-label="Text"
-            position="absolute" left=tx top=(ty - textSize(size) * (textLine() - 1) / 2) width=max(40, x + w - tx) height=(textSize(size) * textLine()) padding=0
+            position="absolute" left=tx top=(textCenter - fieldHeight / 2) width=max(40, x + w - tx) height=fieldHeight padding=0
             border="none" outline="none" background-color="transparent" color=color caret-color=color
-            font-size=textSize(size) font-weight=600 line-height=textLine()
+            font-size=fontSize font-weight=600 line-height=textLine()
 
         row position="absolute" left=(display.x + barMargin()) width=(display.width - barMargin() * 2) top=barY pointer-events="none"
           box width=max(0, barCentringSpacer)

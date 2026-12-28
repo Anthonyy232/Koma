@@ -15,6 +15,11 @@ try {
     }
     if ($embedded.trust -cne 'production') { throw 'Expected a production build of Koma' }
 
+    $info = (Get-Item dist-windows/Koma.exe).VersionInfo
+    if ($info.FileVersion -cne $version -or $info.ProductVersion -cne $version) {
+        throw "Koma.exe has FileVersion '$($info.FileVersion)' and ProductVersion '$($info.ProductVersion)', expected '$version' for both"
+    }
+
     $build = (Get-Content -Raw dist-windows/receipt.json | ConvertFrom-Json).build
     if ($build.products.Count -ne 1 -or $build.products[0].path -cne 'Koma.exe') {
         throw 'The Windows release must ship as Koma.exe alone'

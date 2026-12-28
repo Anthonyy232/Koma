@@ -325,8 +325,7 @@ fn paint(
                 ctx.set_font(&format!("600 {}px system-ui", mark.font_size));
                 let font = ctx.measure_text(&mark.text)?;
                 let descent = font.font_bounding_box_descent;
-                let baseline =
-                    y0 + (mark.font_size + font.font_bounding_box_ascent - descent) / 2.0;
+                let baseline = y0 + (font.font_bounding_box_ascent - descent) / 2.0;
                 ctx.fill_text(&mark.text, x0, (baseline * scale).floor() / scale)?;
             }
             Tool::Pixelate => pixelate(mark_bounds(mark, region))?,
@@ -634,9 +633,8 @@ mod tests {
         let baseline = drawn.at(1);
         let top = baseline - metrics.font_bounding_box_ascent;
         let bottom = baseline + metrics.font_bounding_box_descent;
-        let field_center = text.y0 + text.font_size / 2.0;
         assert_eq!((baseline * 1.25).fract(), 0.0);
-        assert!((0.0..1.0).contains(&((field_center - (top + bottom) / 2.0) * 1.25)));
+        assert!((0.0..1.0).contains(&((text.y0 - (top + bottom) / 2.0) * 1.25)));
     }
 
     #[test]

@@ -195,6 +195,8 @@ test "text is typed where it was placed, at the text size, and Esc leaves the te
   tap "Text"
   tap "stage" drag 0 0 from 100 100
   type "words" "Hi"
+  expect layout "words" left == 100
+  expect layout "words" centerY == 112 within 0.5
   type "words" key "Enter"
   tap "stage" drag 0 0 from 120 130
   type "words" "gone"
@@ -205,7 +207,7 @@ test "text is typed where it was placed, at the text size, and Esc leaves the te
   expect state marks.0.text == "Hi"
   expect state marks.0.fontSize == 24
   expect state marks.0.x0 == 100
-  expect state marks.0.y0 == 100
+  expect state marks.0.y0 == 112
   type "stage" key "Control+z"
   expect state marks == []
 

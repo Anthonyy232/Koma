@@ -24,10 +24,15 @@ $installedPatch = $patch
 $scratch = $null
 try {
     if ($changes -and $head -ne $commit) {
-        $update = git -C $root log -1 --min-parents=1 --format=%H "-S$head" -- exact.mjs
-        if ($update) {
+        $source = if ((Invoke-Native git -C $root show HEAD:exact.mjs) -match $head) {
+            'HEAD'
+        } else {
+            $update = Invoke-Native git -C $root log -1 --min-parents=1 --format=%H "-S$head" -- exact.mjs
+            if ($update) { "$update^" }
+        }
+        if ($source) {
             $scratch = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))
-            Invoke-Native git -C $root "--work-tree=$scratch" restore "--source=$update^" --worktree -- patches/exact-overlay.patch
+            Invoke-Native git -C $root "--work-tree=$scratch" restore "--source=$source" --worktree -- patches/exact-overlay.patch
             $installedPatch = Join-Path $scratch 'patches\exact-overlay.patch'
         }
     }
