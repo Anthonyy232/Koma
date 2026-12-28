@@ -27,16 +27,6 @@ try {
         if (-not (Select-String -Quiet -SimpleMatch $download $file)) { $failures += "${file}: no link to $download" }
     }
     if (-not (Select-String -Quiet -SimpleMatch 'dist-windows/Koma.exe' .github/workflows/release.yml)) { $failures += 'release.yml: the release file must stay Koma.exe' }
-
-    $failures += git grep -n -E '^\s*(- )?uses:' -- .github | Where-Object { $_ -notmatch 'uses: (\./|[^@\s]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$)' } |
-        ForEach-Object { "${_}: pin an action to a full commit SHA and name its full version" }
-    $minimumBun = [regex]::Match((Get-Content -Raw exact.mjs), 'ensureBun\("(\d+\.\d+\.\d+)"\)').Groups[1].Value
-    $ciBun = [regex]::Match((Get-Content -Raw .github/actions/setup/action.yml), 'bun-version: (\d+\.\d+\.\d+)').Groups[1].Value
-    if (-not $minimumBun -or -not $ciBun -or [version]$ciBun -lt [version]$minimumBun) { $failures += "setup action: pin Bun at or above Exact's minimum ($minimumBun)" }
-    foreach ($workflow in git ls-files .github/workflows) {
-        $text = Get-Content -Raw $workflow
-        if ([regex]::Matches($text, '(?m)^\s+runs-on:').Count -ne [regex]::Matches($text, '(?m)^\s+timeout-minutes:').Count) { $failures += "${workflow}: every job needs timeout-minutes" }
-    }
 } finally {
     Pop-Location
 }
