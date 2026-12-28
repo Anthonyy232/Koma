@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 
-# Not github.workflow: when called from the release workflow that would share its group and cancel it.
+# Reusable workflows inherit the caller's name. Keep this group separate from release jobs.
 concurrency:
   group: checks-${{ github.ref }}
   cancel-in-progress: true
@@ -22,11 +22,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          filter: blob:none
       - uses: ./.github/actions/setup
       - run: scripts/check.ps1
         env:
           COMMIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          PR_TITLE: ${{ github.actor != 'dependabot[bot]' && github.event.pull_request.title || '' }}
       - name: Check the tree is clean
         shell: bash
         run: |

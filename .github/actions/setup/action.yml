@@ -6,15 +6,13 @@ runs:
     - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       with:
         bun-version: 1.5.0
-    # One workspace only: rust-cache cleans the target once per workspace, keeping that workspace's
-    # packages, so a second workspace sharing the target deletes the first one's artifacts.
-    - name: Cache Rust builds per Exact commit, overlay patch and Cargo.lock
+    # Cleaning a second workspace in the same target would evict the first one's artifacts.
+    - name: Share the verify job's Rust cache with release and Exact updates
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
         workspaces: .exact/shells -> ../../target
-        key: ${{ hashFiles('exact.mjs', 'patches/exact-overlay.patch', 'Cargo.lock') }}
-    # Cargo rebuilds a path dependency whose sources are newer than its artifacts, and a fresh
-    # clone dates every file now, so the checkout is cached to keep its modification times.
+        shared-key: ${{ hashFiles('exact.mjs', 'patches/exact-overlay.patch', 'Cargo.lock') }}-verify
+    # Preserve source timestamps so Cargo can reuse cached path dependencies.
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: vendor/exact
