@@ -17,7 +17,6 @@ shape Time
 
 shape Page
   visibilityState: string
-  // True while the window is put away.
   persisted: bool
   restores: number
   platform: string
@@ -89,7 +88,7 @@ component Koma
   resource time = exactTime() as shape Time
   resource hotkey = globalShortcut(id="capture", keys=captureKey(host)) as shape GlobalShortcut else empty()
   resource login = loginItemStatus() as shape LoginItemStatus else empty(state="unknown")
-  // Answered again whenever a display comes, goes, moves or changes scale.
+  // Exact refreshes this resource when the display layout or DPI changes.
   resource displays = getScreenDetails() as shape ScreenDetails
   mutation frozen as shape ScreenCaptures then open
   mutation registered as shape LoginItemStatus refreshes login
@@ -135,7 +134,7 @@ component Koma
   derive live = frozenShowing == page.restores and visible
   derive shownWithoutCapture = visible and not live
   derive stills = match frozen { case some(captured) => captured.captures, case none => [] }
-  // One scale for every still: so on Windows; a Mac's displays each have their own.
+  // On Windows every clientRect uses the overlay window's DPI, even across monitors.
   derive scale = match first(stills) { case some(still) => stillScale(still), case none => 1 }
   derive frozenLayout = stills.map(s => layout(s.screen.left, s.screen.top, s.screen.width, s.screen.height, s.screen.devicePixelRatio))
   derive nowLayout = displays.screens.map(d => layout(d.left, d.top, d.width, d.height, d.devicePixelRatio))

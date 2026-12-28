@@ -106,7 +106,7 @@ component Toolbar
     cancel: action
     leave: action
   view
-    // Faded, not removed, while dragging: a button hears its keys only while mounted.
+    // Keep buttons mounted during drags so their shortcuts still work.
     row testId="bar" class=Bar flex-shrink=0 height=barHeight() border-radius=(cellRadius() + pad()) margin="0 auto"
       gap=gap() padding=pad() opacity=(dragging ? 0 : 1) pointer-events=(dragging ? "none" : "auto") retainFocus=true
       transition="opacity duration.quick ease"
