@@ -1,4 +1,3 @@
-// node readme/build.cjs <koma checkout> : the app icon, the README hero and feature panels (light/dark), the site's images and the social preview
 const fs = require('fs');
 const path = require('path');
 const { fonts, logo, komaCheckout, launch, render } = require('../lib.cjs');
@@ -41,34 +40,32 @@ const base = dark => `<!doctype html><meta charset="utf-8">${fonts}
       : 'radial-gradient(60% 80% at 12% 8%, #ffc2b0 0%, transparent 70%), radial-gradient(55% 70% at 92% 20%, #f7856b 0%, transparent 70%), radial-gradient(70% 70% at 55% 115%, #e5432d 0%, transparent 65%), #ffd9cd'}; }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: transparent; }
-  body { width: 1280px; overflow: hidden; color: var(--ink); font-family: system-ui, sans-serif; }
+  body { width: 1280px; overflow: hidden; color: var(--ink); font-family: Figtree, system-ui, sans-serif; }
   .card { position: relative; width: 1280px; overflow: hidden; border-radius: 28px; background: var(--bg); }
-  .serif { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; letter-spacing: -0.01em; }
-  .serif i { color: var(--accent); }
+  .headline { font-weight: 600; letter-spacing: -0.035em; }
+  .headline i { font-style: normal; color: var(--accent); }
   .stage { display: grid; place-items: center; overflow: hidden; border-radius: 20px; background: var(--wash); }
   .shot { position: relative; overflow: hidden; border-radius: 12px; box-shadow: 0 30px 70px -20px #0009, 0 0 0 1px #0000001a; }
   .shot img { position: absolute; }
   .keys { display: flex; gap: 8px; font: 600 15px ui-monospace, 'Cascadia Code', monospace; }
   .keys span { display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 10px; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 7px; background: var(--key); }
 </style>`;
-// A region of a capture, whole, at z CSS px a point.
 const shot = (name, scheme, z) => {
   const [input, x, y, w, h] = REGIONS[name];
   return `<div class="shot" style="width:${w * z}px;height:${h * z}px"><img src="${b64(`${input}-${scheme}.png`)}" style="left:${-x * z}px;top:${-y * z}px;width:${1600 * z}px"></div>`;
 };
 
-// The whole frozen desktop, 16:9, with the stage 28 px in from the card on three sides.
 const hero = scheme => `${base(scheme === 'dark')}<style>
   .card { padding: 48px 28px 28px; text-align: center; }
   .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
   .brand svg { width: 30px; height: 30px; }
-  h1 { margin: 30px 0 0; font-size: 116px; line-height: 0.98; }
+  h1 { margin: 30px 0 0; font-size: 100px; line-height: 1.06; }
   p { margin: 22px auto 0; max-width: 560px; text-wrap: balance; font-size: 20px; line-height: 1.45; color: var(--muted); }
   .stage { margin-top: 56px; padding: 56px 0; }
 </style>
 <div class="card">
   <div class="brand">${mark}Koma</div>
-  <h1 class="serif">your screen, <i>framed</i></h1>
+  <h1 class="headline">Your screen, <i>framed</i></h1>
   <p>A screenshot tool for Windows. Freeze the desktop, drag an area, mark it up, then copy or save it.</p>
   <div class="stage">${shot('hero', scheme, HERO_ZOOM)}</div>
 </div>`;
@@ -77,14 +74,14 @@ const feature = (dark, n, title, text, extra, stage) => `${base(dark)}<style>
   .card { height: 560px; display: grid; grid-template-columns: 1fr 640px; }
   .copy { padding: 0 56px 0 72px; display: flex; flex-direction: column; justify-content: center; }
   .num { font: 500 15px ui-monospace, 'Cascadia Code', monospace; color: var(--muted); }
-  h2 { margin: 14px 0 0; font-size: 64px; line-height: 1.02; }
+  h2 { margin: 14px 0 0; font-size: 54px; line-height: 1.06; }
   p { margin: 20px 0 0; font-size: 19px; line-height: 1.5; color: var(--muted); }
   .extra { margin-top: 30px; }
   .legend { margin-top: 10px; font-size: 14px; color: var(--muted); }
   .stage { margin: 28px 28px 28px 0; }
 </style>
 <div class="card">
-  <div class="copy"><div class="num">${n}</div><h2 class="serif">${title}</h2><p>${text}</p>${extra}</div>
+  <div class="copy"><div class="num">${n}</div><h2 class="headline">${title}</h2><p>${text}</p>${extra}</div>
   <div class="stage">${stage}</div>
 </div>`;
 
@@ -103,22 +100,20 @@ const features = scheme => {
   };
 };
 
-// GitHub's social preview: opaque, square, the copy beside the whole desktop.
 const social = `${base(false)}<style>
   .card { height: 640px; display: grid; grid-template-columns: 1fr 720px; border-radius: 0; }
   .copy { padding: 0 32px 0 64px; display: flex; flex-direction: column; justify-content: center; }
   .brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
   .brand svg { width: 30px; height: 30px; }
-  h1 { margin: 24px 0 0; font-size: 92px; line-height: 0.98; }
+  h1 { margin: 24px 0 0; font-size: 76px; line-height: 1.06; }
   p { margin: 22px 0 0; font-size: 20px; line-height: 1.45; color: var(--muted); }
   .stage { margin: 28px 28px 28px 0; }
 </style>
 <div class="card">
-  <div class="copy"><div class="brand">${mark}Koma</div><h1 class="serif">your screen, <i>framed</i></h1><p>A screenshot tool for Windows.</p></div>
+  <div class="copy"><div class="brand">${mark}Koma</div><h1 class="headline">Your screen, <i>framed</i></h1><p>A screenshot tool for Windows.</p></div>
   <div class="stage">${shot('hero', 'light', 0.375)}</div>
 </div>`;
 
-// The site's pictures: the same regions at the capture's own pixels.
 const crop = (file, x, y) => `<style>html, body { margin: 0; } img { position: absolute; left: ${-x}px; top: ${-y}px; width: 1600px; }</style><img src="${b64(file)}">`;
 
 (async () => {
@@ -128,14 +123,13 @@ const crop = (file, x, y) => `<style>html, body { margin: 0; } img { position: a
   fs.mkdirSync(site, { recursive: true });
   for (const scheme of ['light', 'dark']) {
     for (const [name, [input, x, y, width, height]] of Object.entries(REGIONS)) {
-      await render(browser, crop(`${input}-${scheme}.png`, x, y), `${site}/${name}-${scheme}.png`, { width, height, scale: PX });
+      await render(browser, crop(`${input}-${scheme}.png`, x, y), `${site}/${name}-${scheme}.webp`, { width, height, scale: PX });
     }
     await render(browser, hero(scheme), `${readme}/hero-${scheme}.png`, { width: 1280, scale: 1.6, transparent: true });
     for (const [name, html] of Object.entries(features(scheme))) {
       await render(browser, html, `${readme}/${name}-${scheme}.png`, { width: 1280, height: 560, scale: 1.6, transparent: true });
     }
   }
-  // GitHub has no API for the social preview; it is uploaded by hand from this file.
   await render(browser, social, path.join(__dirname, '../social-preview.png'), { width: 1280, height: 640 });
   await browser.close();
 })();

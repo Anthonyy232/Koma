@@ -5,16 +5,16 @@ Generated images for [Koma](https://github.com/Anthonyy232/Koma), kept off `main
 | Path | What |
 | --- | --- |
 | `lib.cjs` | Fonts and rendering shared by the scripts |
-| `fonts/` | Instrument Serif, under the SIL Open Font License (`OFL.txt`) |
+| `fonts/` | Figtree, under the SIL Open Font License (`fonts/OFL.txt`) |
 | `readme/demo.html` | The invented desktop Koma is captured over (`?dark` for the dark one) |
 | `readme/capture.cjs` | Shows the demo desktop full screen and drives Koma over it with `tools/peek`, into `readme/inputs/` |
-| `readme/build.cjs` | Writes `assets/icon.png`, `.github/readme/*.png` and `site/img/*.png` in the checkout, and `social-preview.png` here |
+| `readme/build.cjs` | Writes `assets/icon*.png`, `.github/readme/*.png` and `site/img/*.webp` in the checkout, and `social-preview.png` here |
 | `social-preview.png` | The 1280x640 GitHub social preview |
 | `releases/banner.cjs` | Writes `releases/v<version>.png` from `releases/banners.json` |
 
 ## Setup
 
-From a Koma checkout of `main`:
+Use Node.js 24. From a Koma checkout of `main`:
 
 ```bash
 git worktree add local/media media
@@ -22,13 +22,16 @@ cd local/media
 npm ci && npx playwright install chromium
 ```
 
+The commands below use [OxiPNG](https://github.com/oxipng/oxipng/releases/tag/v10.2.1) for lossless compression. The bundled Latin font comes from `@fontsource-variable/figtree` 6.0.0 and matches `site/fonts/figtree-latin.woff2` in the app checkout.
+
 ## Icon, README and site images, social preview
 
 ```bash
 node readme/build.cjs ../..
+oxipng -o 4 ../../.github/readme/*.png social-preview.png
 ```
 
-The icon is `assets/logo.svg` at 256 px; Exact scales it to the smaller sizes. `REGIONS` in the script names the part of a capture each picture shows: the hero and social preview show the whole 16:9 desktop, the feature panels and site a region of it, each whole on its stage with at least 40 px clear around it.
+The 256 px icon uses `assets/logo.svg`. The 16, 20, 24 and 32 px icons use `assets/logo-small.svg` to keep the gap open. `REGIONS` in the script names the part of a capture each picture shows: the hero and social preview show the whole 16:9 desktop, the feature panels and site a region of it, each whole on its stage with at least 40 px clear around it.
 
 Commit `social-preview.png` here and the changed images on `main`. GitHub has no API for the social preview: upload `social-preview.png` in the repository settings under Social preview.
 
@@ -47,6 +50,7 @@ node readme/capture.cjs ../.. [<left> <top>]
 
 ```bash
 node releases/banner.cjs ../.. 0.1.0 "One short highlight"
+oxipng -o 4 releases/v0.1.0.png
 ```
 
 That records the highlight in `releases/banners.json` and writes `releases/v0.1.0.png` (1280x640 at 2x). Without a version it redraws every banner. Commit, push, and use the raw URL in the release notes:

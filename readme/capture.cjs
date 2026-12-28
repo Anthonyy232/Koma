@@ -1,8 +1,5 @@
-// node readme/capture.cjs <koma checkout> [<left> <top>] : Koma over the demo desktop, into readme/inputs/
-// Build first (`bun exact.mjs windows`, and `cargo build --manifest-path tools/peek/Cargo.toml`, in the checkout).
-// Takes over the primary display for a few seconds a scheme: the demo page full screen, then Koma driven by
-// tools/peek. <left> <top>: the primary display's top left in Koma's window, in pixels (0 0 unless a display sits
-// left of or above it).
+// Capture takes over the primary display. Use only the staged demo desktop.
+// Offset the primary display if a second screen extends above it or to its left.
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
 const path = require('path');

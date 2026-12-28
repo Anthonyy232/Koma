@@ -1,13 +1,13 @@
-// Shared by releases/banner.cjs and readme/build.cjs.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const sharp = require('sharp');
 
-const font = (file, style) => `@font-face { font-family: 'Instrument Serif'; font-style: ${style}; font-weight: 400;
-  src: url(data:font/woff2;base64,${fs.readFileSync(path.join(__dirname, 'fonts', file)).toString('base64')}) format('woff2'); }`;
-const fonts = `<style>${font('InstrumentSerif-Regular.woff2', 'normal')}\n${font('InstrumentSerif-Italic.woff2', 'italic')}</style>`;
+const figtree = fs.readFileSync(path.join(__dirname, 'fonts', 'figtree-latin.woff2')).toString('base64');
+const fonts = `<style>@font-face { font-family: Figtree; font-weight: 300 900;
+  src: url(data:font/woff2;base64,${figtree}) format('woff2'); }</style>`;
 
-// The master logos live on main; inline one without its fixed size and title.
+
 const logo = (koma, file = 'logo.svg') => fs.readFileSync(path.join(koma, 'assets', file), 'utf8')
   .replace(/<title>.*?<\/title>/, '').replace('width="256" height="256"', '');
 
@@ -20,16 +20,16 @@ function komaCheckout(arg) {
 // A single raster thread keeps two builds identical to the pixel.
 const launch = () => chromium.launch({ args: ['--num-raster-threads=1'] });
 
-// Without a height, as tall as the page.
 async function render(browser, html, file, { width, height, scale = 1, transparent = false }) {
   const page = await browser.newPage({ viewport: { width, height: height ?? 100 }, deviceScaleFactor: scale });
   await page.setContent(html, { waitUntil: 'load' });
   await page.evaluate(() => Promise.all([...document.fonts].map(face => face.load())));
   await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())));
   if (!height) await page.setViewportSize({ width, height: await page.evaluate(() => document.body.scrollHeight) });
-  const png = await page.screenshot({ path: file, omitBackground: transparent });
+  const png = await page.screenshot({ omitBackground: transparent });
   await page.close();
-  return png;
+  if (file.endsWith('.webp')) await sharp(png).webp({ lossless: true, effort: 6 }).toFile(file);
+  else fs.writeFileSync(file, png);
 }
 
 module.exports = { fonts, logo, komaCheckout, launch, render };
