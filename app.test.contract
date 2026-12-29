@@ -25,6 +25,28 @@ test "a corner resizes both sides, an edge one, past the opposite edge it flips,
   expect state x == 0
   expect state w == 50
 
+test "an off-center grip keeps its offset on a click, a vertical slide and a corner flip"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "stage" drag 0 0 from 253 110
+  expect state w == 200
+  tap "stage" drag 0 20 from 247 110
+  expect state w == 200
+  tap "stage" drag -220 -130 from 247 158
+  expect state x == 30
+  expect state y == 30
+  expect state w == 20
+  expect state h == 30
+
+test "dragging inside the grip to the last pixel reaches the desktop edges without overshooting"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "stage" drag 1190 742 from 249 157
+  expect state w == 1390
+  expect state h == 840
+
 test "a narrow selection resizes from the edge nearest the pointer"
   clock +1
   clock data
@@ -88,6 +110,16 @@ test "a press beside the bar reaches the stage"
   tap "stage" drag 200 100 from 50 60
   tap "stage" drag 100 100 from 1000 190
   expect state x == 1000
+
+test "lifting the pen at the last sample leaves a single point after the start"
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Pen"
+  tap "stage" drag 30 20 from 100 100 over 1
+  expect state marks.0.path.length == 1
+  expect state marks.0.path.0.x == 130
+  expect state marks.0.path.0.y == 120
 
 test "tool keys select a curved pen stroke and a straight line"
   clock +1
@@ -313,6 +345,8 @@ test "at fractional scale the pen uses the export canvas through undo and redo"
   tap "stage" drag 1200 700 from 50 60
   tap "Pixelate"
   tap "stage" drag 530 120 from 150 150
+  expect state marks.0.x1 == 680
+  expect state marks.0.y1 == 270
   expect layout "ink" width == 1440
   tap "Pen"
   expect layout "ink" width == 1440

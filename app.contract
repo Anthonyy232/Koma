@@ -3,7 +3,7 @@ use loginItemStatus, registerLoginItem, unregisterLoginItem, LoginItemStatus fro
 use getPointerPosition, PointerPosition, getScreenDetails, ScreenDetails from "@exact/window-management"
 use captureScreens, ScreenCaptures, ScreenCapture from "@exact/screen-capture"
 use hostOf, captureKey, redoKeys, loginLabel, shortcutError, screenshotName from "./host.contract"
-use mag, clamp, snap, hit, Zone, resizeCursor, clockwiseHandles from "./selection.contract"
+use mag, clamp, resizeEdge, snap, hit, Zone, resizeCursor, clockwiseHandles from "./selection.contract"
 use Toolbar, Tool, Kind, mover, red, medium, barHeight, cellRadius from "./toolbar.contract"
 
 shape Viewport
@@ -252,6 +252,8 @@ component Koma
         h = 0
       case "resize"
         drag = "resize"
+        anchorX = px
+        anchorY = py
         resizeEdgeX = target.edgeX
         resizeEdgeY = target.edgeY
         resizeFrom = selection
@@ -289,10 +291,12 @@ component Koma
         x = clamp(px - anchorX, 0, viewport.width - w)
         y = clamp(py - anchorY, 0, viewport.height - h)
       case "resize"
-        let left = resizeEdgeX == -1 ? px : resizeFrom.x
-        let right = resizeEdgeX == 1 ? px : resizeFrom.x + resizeFrom.width
-        let top = resizeEdgeY == -1 ? py : resizeFrom.y
-        let bottom = resizeEdgeY == 1 ? py : resizeFrom.y + resizeFrom.height
+        let dx = px - anchorX
+        let dy = py - anchorY
+        let left = resizeEdge(resizeFrom.x, resizeEdgeX == -1, dx, viewport.width)
+        let right = resizeEdge(resizeFrom.x + resizeFrom.width, resizeEdgeX == 1, dx, viewport.width)
+        let top = resizeEdge(resizeFrom.y, resizeEdgeY == -1, dy, viewport.height)
+        let bottom = resizeEdge(resizeFrom.y + resizeFrom.height, resizeEdgeY == 1, dy, viewport.height)
         x = min(left, right)
         y = min(top, bottom)
         w = mag(right - left)
@@ -305,7 +309,12 @@ component Koma
             fullHeight = true
         draft = draft.map(d => extend(d, px, py))
 
-  action up
+  action up(e: PointerEvent)
+    if drag != "idle"
+      move(e)
+    endDrag()
+
+  action endDrag
     let tooSmall = w < minSelection() or h < minSelection()
     match drag
       case "idle"
@@ -416,7 +425,7 @@ component Koma
               border-radius=4 background-color="hud.ink" box-shadow="0 0 0 1px shade, 0 1px 3px shade"
 
         box testId="stage" position="absolute" inset=0 cursor=cursor touch-action="none"
-          pointerdown=down pointermove=move pointerup=up pointercancel=up
+          pointerdown=down pointermove=move pointerup=up pointercancel=endDrag
 
         if writing
           input id="words" testId="words" value=words input=typed submit=write aria-label="Text"

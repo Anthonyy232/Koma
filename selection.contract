@@ -1,6 +1,7 @@
 fn reach(): number = 6
 fn mag(v: number): number = max(v, -v)
 fn clamp(v: number, lo: number, hi: number): number = min(max(v, lo), hi)
+fn resizeEdge(origin: number, active: bool, delta: number, limit: number): number = active ? clamp(origin + delta, 0, limit) : origin
 fn snap(v: number, scale: number): number = round(v * scale) / scale
 fn edge(p: number, lo: number, hi: number): number = nearestEdge(mag(p - lo), mag(p - hi))
 fn nearestEdge(low: number, high: number): number = min(low, high) > reach() ? 0 : low <= high ? -1 : 1
