@@ -89,6 +89,7 @@ test "the bar stays on the pointer's display, centred on it until an area is sel
 
 test "a narrow display keeps the toolbar actions in reach above and below off-centre selections"
   size 720x900
+  prefer extension window-management.getPointerPosition={"screenX": 360, "screenY": 450, "clientX": 360, "clientY": 450, "screen": {"left": 0, "top": 0, "width": 720, "height": 900, "availLeft": 0, "availTop": 0, "availWidth": 720, "availHeight": 900, "devicePixelRatio": 2, "isPrimary": true, "isInternal": true, "label": "Narrow display", "clientRect": {"x": 0, "y": 0, "width": 720, "height": 900}}}
   clock +1
   clock data
   expect layout "bar" centerX == 360
@@ -107,6 +108,7 @@ test "a narrow display keeps the toolbar actions in reach above and below off-ce
 
 test "the smallest toolbar keeps the tool and command rows inside the bar"
   size 320x640
+  prefer extension window-management.getPointerPosition={"screenX": 160, "screenY": 320, "clientX": 160, "clientY": 320, "screen": {"left": 0, "top": 0, "width": 320, "height": 640, "availLeft": 0, "availTop": 0, "availWidth": 320, "availHeight": 640, "devicePixelRatio": 2, "isPrimary": true, "isInternal": true, "label": "Small display", "clientRect": {"x": 0, "y": 0, "width": 320, "height": 640}}}
   clock +1
   clock data
   expect layout "Move" left >= 8
