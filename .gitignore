@@ -6,6 +6,7 @@ target/
 /app.contract.d.ts
 /local/
 /site/logo.svg
+/site/logo-small.svg
 /.env.local
 /rust-toolchain.toml
 /.cargo/config.toml
