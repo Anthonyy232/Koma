@@ -4,7 +4,7 @@ use getPointerPosition, PointerPosition, getScreenDetails, ScreenDetails from "@
 use captureScreens, ScreenCaptures, ScreenCapture from "@exact/screen-capture"
 use hostOf, captureKey, redoKeys, loginLabel, shortcutError, screenshotName from "./host.contract"
 use mag, clamp, resizeEdge, snap, hit, Zone, resizeCursor, clockwiseHandles from "./selection.contract"
-use Toolbar, Tool, mover, red, medium, barHeight, cellRadius from "./toolbar.contract"
+use Toolbar, Tool, mover, red, medium, barRows, barHeight, cellRadius from "./toolbar.contract"
 
 shape Viewport
   width: number
@@ -172,12 +172,15 @@ component Koma
   derive visibleInk = inkMarks.length > 0 ? selection : painted
   derive room = match pointer { case some(at) => at.screen.clientRect, case none => none }
   derive display = match room { case some(r) => r, case none => desktop }
+  derive barSpace = display.width - barMargin() * 2
+  derive rows = barRows(barSpace)
+  derive toolbarHeight = barHeight(rows)
   derive barCentringSpacer = settledSelection ? 2 * (x + w / 2 - display.x - display.width / 2) : 0
   derive barTop = display.y + barMargin()
-  derive barFoot = display.y + display.height - barMargin() - barHeight()
+  derive barFoot = display.y + display.height - barMargin() - toolbarHeight
   derive barBelow = y + h + barGap()
-  derive barAbove = y - barGap() - barHeight()
-  derive barY = not settledSelection ? display.y + display.height - barHeight() - barRise() : clamp(barBelow <= barFoot ? barBelow : barAbove >= barTop ? barAbove : y + h - barGap() - barHeight(), barTop, barFoot)
+  derive barAbove = y - barGap() - toolbarHeight
+  derive barY = not settledSelection ? display.y + display.height - toolbarHeight - barRise() : clamp(barBelow <= barFoot ? barBelow : barAbove >= barTop ? barAbove : y + h - barGap() - toolbarHeight, barTop, barFoot)
   derive hover = hit(hoverX, hoverY, x, y, w, h)
   derive aim = press(hover.zone, chosen, tool, marked, writing)
   derive cursor = match aim { case "nothing" => "default", case "select" => "crosshair", case "resize" => resizeCursor(hover.edgeX, hover.edgeY), case "move" => "move", case "write" => "text", case "draw" => "crosshair" }
@@ -444,9 +447,9 @@ component Koma
             border="none" outline="none" background-color="transparent" color=color caret-color=color
             font-size=fontSize font-weight=600 line-height=textLine()
 
-        row position="absolute" left=(display.x + barMargin()) width=(display.width - barMargin() * 2) top=barY pointer-events="none"
+        row position="absolute" left=(display.x + barMargin()) width=barSpace top=barY pointer-events="none"
           box width=max(0, barCentringSpacer)
-          Toolbar(dragging=busy, tool=tool, color=color, size=size, writing=writing,
+          Toolbar(rows=rows, dragging=busy, tool=tool, color=color, size=size, writing=writing,
             undoable=marked, redoable=(ahead.length > 0), redoKeys=redoKeys(host),
             pickTool=pickTool, pickColor=pickColor, pickSize=pickSize, undo=undo, redo=redo, cancel=cancel, leave=leave)
           box width=max(0, -barCentringSpacer)

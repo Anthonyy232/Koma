@@ -87,6 +87,36 @@ test "the bar stays on the pointer's display, centred on it until an area is sel
   tap "stage" drag 200 100 from 1200 300
   expect layout "bar" right == 1232
 
+test "a narrow display keeps the toolbar actions in reach above and below off-centre selections"
+  size 720x900
+  clock +1
+  clock data
+  expect layout "bar" centerX == 360
+  expect layout "bar" right <= 712
+  tap "stage" drag 100 100 from 10 10
+  expect layout "bar" left == 8
+  expect layout "bar" top == 122
+  expect layout "Move" left >= 8
+  tap "stage" drag 100 100 from 600 780
+  expect layout "bar" right == 712
+  expect layout "bar" bottom == 768
+  expect layout "Cancel" left >= 8
+  expect layout "Save" right <= 712
+  expect layout "Copy" right <= 712
+  expect layout "Copy" bottom <= layout "bar" bottom
+
+test "the smallest toolbar keeps the tool and command rows inside the bar"
+  size 320x640
+  clock +1
+  clock data
+  expect layout "Move" left >= 8
+  expect layout "Pixelate" right <= 312
+  expect layout "Undo" left >= 8
+  expect layout "Copy" right <= 312
+  expect layout "Cancel" centerY == layout "Copy" centerY
+  expect layout "Copy" bottom <= layout "bar" bottom
+  expect layout "bar" bottom <= 632
+
 test "the bar stays on the pointer's display when the selection reaches past it or is on another"
   prefer extension window-management.getPointerPosition={"screenX": 400, "screenY": 100, "clientX": 400, "clientY": 100, "screen": {"left": 0, "top": 0, "width": 1440, "height": 600, "availLeft": 0, "availTop": 0, "availWidth": 1440, "availHeight": 600, "devicePixelRatio": 2, "isPrimary": true, "isInternal": true, "label": "Short display", "clientRect": {"x": 0, "y": 0, "width": 1440, "height": 600}}}
   clock +1

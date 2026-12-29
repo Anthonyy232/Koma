@@ -58,7 +58,11 @@ fn pad(): number = 6
 fn gap(): number = 2
 fn cellRadius(): number = 8
 fn copyKeys(): Keys = Keys(shown="Enter", more=["Mod+C"])
-fn barHeight(): number = cell() + pad() * 2
+fn dividerWidth(): number = 13
+fn toolsWidth(): number = (kinds().length + swatches().length) * (cell() + gap()) + dividerWidth()
+fn actionsWidth(): number = (weights().length + 4) * (cell() + gap()) + 2 * (dividerWidth() + gap()) + 2 * cell()
+fn barRows(width: number): number = width < toolsWidth() + 2 * pad() ? 4 : width < toolsWidth() + actionsWidth() + dividerWidth() + 2 * (gap() + pad()) ? 2 : 1
+fn barHeight(rows: number): number = rows * cell() + (rows - 1) * gap() + 2 * pad()
 fn chords(keys: Keys): string = [keys.shown].concat(keys.more).join(" ")
 fn hint(label: string, shown: string): string = `${label} (${formatShortcut(shown)})`
 
@@ -90,6 +94,7 @@ style Cell
 
 component Toolbar
   props
+    rows: number
     dragging: bool
     tool: Tool
     color: string
@@ -107,43 +112,50 @@ component Toolbar
     leave: action
   view
     // Keep buttons mounted during drags so their shortcuts still work.
-    row testId="bar" class=Bar flex-shrink=0 height=barHeight() border-radius=(cellRadius() + pad()) margin="0 auto"
+    row testId="bar" class=Bar flex-direction=(rows == 1 ? "row" : "column") flex-shrink=0 height=barHeight(rows)
+      border-radius=(cellRadius() + pad()) margin="0 auto"
       gap=gap() padding=pad() opacity=(dragging ? 0 : 1) pointer-events=(dragging ? "none" : "auto") retainFocus=true
       transition="opacity duration.quick ease"
-      row role="radiogroup" aria-label="Tool" gap=gap()
-        for kind in kinds() key=kind.name
-          button appearance="none" class=Cell border-radius=cellRadius() width=cell() height=cell() press=pickTool(kind.name)
-            title=hint(kind.label, kind.key) aria-label=kind.label role="radio" aria-checked=(tool == kind.name) testId=kind.label
-            aria-keyshortcuts=(writing ? "" : kind.key)
-            Icon(d=kind.icon)
-      Divider()
-      row role="radiogroup" aria-label="Colour" gap=gap()
-        for swatch in swatches() key=swatch.color
-          button appearance="none" class=Cell border-radius=cellRadius() width=cell() height=cell() press=pickColor(swatch.color)
-            title=swatch.label aria-label=swatch.label role="radio" aria-checked=(color == swatch.color) testId=swatch.label
-            box width=16 height=16 border-radius=8 background-color=swatch.color box-shadow="0 0 0 1px hud.ring"
-      Divider()
-      row role="radiogroup" aria-label="Weight" gap=gap()
-        for weight in weights() key=weight.size
-          button appearance="none" class=Cell border-radius=cellRadius() width=cell() height=cell() press=pickSize(weight.size)
-            title=weight.label aria-label=weight.label role="radio" aria-checked=(size == weight.size) testId=weight.label
-            box width=(weight.size + 4) height=(weight.size + 4) border-radius=(weight.size / 2 + 2) background-color="hud.ink"
-      Divider()
-      Command(label="Undo", keys=Keys(shown="Mod+Z", more=[]), icon="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3", off=(not undoable), keysHeldByText=writing, run=undo)
-      Command(label="Redo", keys=redoKeys, icon="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3", off=(not redoable), keysHeldByText=writing, run=redo)
-      Divider()
-      Command(label="Cancel", keys=Keys(shown="Escape", more=[]), icon="M6 6L18 18M18 6L6 18", off=false, keysHeldByText=false, run=cancel)
-      Command(label="Save", keys=Keys(shown="Mod+S", more=[]), icon="M12 4v11M7 11l5 5 5-5M5 20h14", off=false, keysHeldByText=writing, run=leave("save"))
-      button appearance="none" class=Cell border-radius=cellRadius() press=leave("copy") title=hint("Copy", copyKeys().shown) aria-keyshortcuts=(writing ? "" : chords(copyKeys()))
-        width=64 height=cell() background-color="hud.action" color="hud.ink" font-size=13 font-weight=600
-        :hover
-          background-color="hud.action-hover"
-        :focus-visible
-          background-color="hud.action-hover"
-        :active
-          background-color="hud.action-hover"
-          opacity=0.8
-        text "Copy"
+      row gap=gap() align-items="center" flex-direction=(rows == 4 ? "column" : "row")
+        row role="radiogroup" aria-label="Tool" gap=gap()
+          for kind in kinds() key=kind.name
+            button appearance="none" class=Cell border-radius=cellRadius() width=cell() height=cell() press=pickTool(kind.name)
+              title=hint(kind.label, kind.key) aria-label=kind.label role="radio" aria-checked=(tool == kind.name) testId=kind.label
+              aria-keyshortcuts=(writing ? "" : kind.key)
+              Icon(d=kind.icon)
+        if rows < 4
+          Divider()
+        row role="radiogroup" aria-label="Colour" gap=gap()
+          for swatch in swatches() key=swatch.color
+            button appearance="none" class=Cell border-radius=cellRadius() width=cell() height=cell() press=pickColor(swatch.color)
+              title=swatch.label aria-label=swatch.label role="radio" aria-checked=(color == swatch.color) testId=swatch.label
+              box width=16 height=16 border-radius=8 background-color=swatch.color box-shadow="0 0 0 1px hud.ring"
+      if rows == 1
+        Divider()
+      row gap=gap() align-items="center" flex-direction=(rows == 4 ? "column" : "row")
+        row role="radiogroup" aria-label="Weight" gap=gap()
+          for weight in weights() key=weight.size
+            button appearance="none" class=Cell border-radius=cellRadius() width=cell() height=cell() press=pickSize(weight.size)
+              title=weight.label aria-label=weight.label role="radio" aria-checked=(size == weight.size) testId=weight.label
+              box width=(weight.size + 4) height=(weight.size + 4) border-radius=(weight.size / 2 + 2) background-color="hud.ink"
+        if rows < 4
+          Divider()
+        row gap=gap() align-items="center"
+          Command(label="Undo", keys=Keys(shown="Mod+Z", more=[]), icon="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3", off=(not undoable), keysHeldByText=writing, run=undo)
+          Command(label="Redo", keys=redoKeys, icon="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3", off=(not redoable), keysHeldByText=writing, run=redo)
+          Divider()
+          Command(label="Cancel", keys=Keys(shown="Escape", more=[]), icon="M6 6L18 18M18 6L6 18", off=false, keysHeldByText=false, run=cancel)
+          Command(label="Save", keys=Keys(shown="Mod+S", more=[]), icon="M12 4v11M7 11l5 5 5-5M5 20h14", off=false, keysHeldByText=writing, run=leave("save"))
+          button appearance="none" class=Cell border-radius=cellRadius() press=leave("copy") title=hint("Copy", copyKeys().shown) aria-keyshortcuts=(writing ? "" : chords(copyKeys()))
+            testId="Copy" width=(2 * cell()) height=cell() background-color="hud.action" color="hud.ink" font-size=13 font-weight=600
+            :hover
+              background-color="hud.action-hover"
+            :focus-visible
+              background-color="hud.action-hover"
+            :active
+              background-color="hud.action-hover"
+              opacity=0.8
+            text "Copy"
 
 component Command
   props
@@ -155,12 +167,12 @@ component Command
     run: action
   view
     button appearance="none" class=Cell border-radius=cellRadius() width=cell() height=cell() press=run disabled=off
-      title=hint(label, keys.shown) aria-label=label aria-keyshortcuts=(keysHeldByText ? "" : chords(keys))
+      title=hint(label, keys.shown) aria-label=label testId=label aria-keyshortcuts=(keysHeldByText ? "" : chords(keys))
       Icon(d=icon)
 
 component Divider
   view
-    row width=13 height=20 justify-content="center"
+    row width=dividerWidth() height=20 justify-content="center"
       box width=1 background-color="hud.line"
 
 component Icon
