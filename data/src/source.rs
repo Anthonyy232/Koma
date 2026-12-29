@@ -64,18 +64,23 @@ fs.write screenshots:/"
         }
         let (surface, marks, region, stills, scale, visible) = match (surface, args) {
             (INK, [marks, region, stills, scale, visible]) => {
-                (INK, marks, region, stills, scale, visible)
+                (INK, marks, region, stills, scale, Some(visible))
             }
-            (CROP, [marks, region, stills, scale]) => (CROP, marks, region, stills, scale, region),
+            (CROP, [marks, region, stills, scale]) => (CROP, marks, region, stills, scale, None),
             (SKETCH, [marks, region, stills, scale]) => {
-                (SKETCH, marks, region, stills, scale, region)
+                (SKETCH, marks, region, stills, scale, None)
             }
             _ => return Err(bad()),
         };
+        let region = DOMRect::from_value(region).ok_or_else(bad)?;
+        let visible = match visible {
+            Some(value) => DOMRect::from_value(value).ok_or_else(bad)?,
+            None => region.clone(),
+        };
         let layer = Layer {
             marks: Vec::<Mark>::from_value(marks).ok_or_else(bad)?,
-            region: DOMRect::from_value(region).ok_or_else(bad)?,
-            visible: DOMRect::from_value(visible).ok_or_else(bad)?,
+            region,
+            visible,
         };
         let stills = Vec::<ScreenCapture>::from_value(stills).ok_or_else(bad)?;
         let scale = scale.as_number().ok_or_else(bad)?;

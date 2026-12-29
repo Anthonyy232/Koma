@@ -135,10 +135,12 @@ impl Pixels {
     ) -> io::Result<()> {
         let cell = self.grid.cell_pixels;
         let reach = REACH_CELLS * cell;
-        let left = (area.left / cell * cell).saturating_sub(reach);
-        let right = area.right.div_ceil(cell) * cell + reach;
-        let top = (area.top / cell * cell).saturating_sub(reach);
-        let bottom = area.bottom.div_ceil(cell) * cell + reach;
+        let columns = area.columns(cell);
+        let rows = area.rows(cell);
+        let left = (columns.start * cell).saturating_sub(reach);
+        let right = columns.end * cell + reach;
+        let top = (rows.start * cell).saturating_sub(reach);
+        let bottom = rows.end * cell + reach;
         for (still, rows) in stills.iter().zip(&mut self.rows) {
             let Some((x, y)) = pixel_origin(still, self.scale) else {
                 continue;
@@ -326,15 +328,12 @@ impl Pixels {
         let area = self.area(bounds);
         if !area.is_empty() {
             self.load(roots, stills, area).map_err(|e| e.to_string())?;
+            self.paint_cells(ctx, area);
         }
-        self.paint_cells(ctx, area);
         Ok(())
     }
 
     fn paint_cells(&self, ctx: &Context2d, area: Area) {
-        if area.is_empty() {
-            return;
-        }
         let points = |v: usize| v as f64 / self.scale;
         let size = self.grid.cell_pixels;
         let count = area.columns(size).len() * area.rows(size).len();

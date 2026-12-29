@@ -4,7 +4,7 @@ use getPointerPosition, PointerPosition, getScreenDetails, ScreenDetails from "@
 use captureScreens, ScreenCaptures, ScreenCapture from "@exact/screen-capture"
 use hostOf, captureKey, redoKeys, loginLabel, shortcutError, screenshotName from "./host.contract"
 use mag, clamp, resizeEdge, snap, hit, Zone, resizeCursor, clockwiseHandles from "./selection.contract"
-use Toolbar, Tool, Kind, mover, red, medium, barHeight, cellRadius from "./toolbar.contract"
+use Toolbar, Tool, mover, red, medium, barHeight, cellRadius from "./toolbar.contract"
 
 shape Viewport
   width: number
@@ -62,9 +62,9 @@ enum Press
   "write"
   "draw"
 
-fn pressWithTool(tool: Kind): Press = match tool.name { case "move" => "move", case "text" => "write", else => "draw" }
-fn pressOn(at: Zone, tool: Kind, marked: bool): Press = match at { case "outside" => marked ? "nothing" : "select", case "frame" => "resize", case "inside" => pressWithTool(tool) }
-fn press(at: Zone, chosen: bool, tool: Kind, marked: bool, writing: bool): Press = writing ? "nothing" : not chosen ? "select" : pressOn(at, tool, marked)
+fn pressWithTool(tool: Tool): Press = match tool { case "move" => "move", case "text" => "write", else => "draw" }
+fn pressOn(at: Zone, tool: Tool, marked: bool): Press = match at { case "outside" => marked ? "nothing" : "select", case "frame" => "resize", case "inside" => pressWithTool(tool) }
+fn press(at: Zone, chosen: bool, tool: Tool, marked: bool, writing: bool): Press = writing ? "nothing" : not chosen ? "select" : pressOn(at, tool, marked)
 fn minSelection(): number = 4
 fn sketchRadius(): number = 384
 fn markPadding(): number = 24
@@ -114,7 +114,7 @@ component Koma
   state hoverX = 0
   state hoverY = 0
 
-  state tool: Kind = mover()
+  state tool: Tool = mover().name
   state color = red().color
   state size = medium().size
   state marks: Mark[] = []
@@ -156,6 +156,7 @@ component Koma
   derive directRedaction = match first(draft) { case some(d) => d.tool == "pixelate" and not vectors, case none => false }
   derive drawn = directRedaction ? marks.concat(draft.map(d => Mark(d, x1=clamp(d.x1, x, x + w), y1=clamp(d.y1, y, y + h)))) : marks
   derive busy = drag == "select" or drag == "move" or drag == "resize"
+  derive settledSelection = chosen and not busy
   derive desktop = DOMRect(x=0, y=0, width=viewport.width, height=viewport.height)
   derive selection = DOMRect(x=x, y=y, width=w, height=h)
   derive exporting = leaving != "nowhere" and not deliveryFailed and (pending(pictured) or pictured == some(true))
@@ -163,20 +164,20 @@ component Koma
   derive fixedX = drag == "resize" and resizeEdgeX == 0
   derive fixedY = drag == "resize" and resizeEdgeY == 0
   derive previewArea = DOMRect(x=(fixedX ? x : 0), y=(fixedY ? y : 0), width=(fixedX ? w : desktop.width), height=(fixedY ? h : desktop.height))
-  derive smallCrop = chosen and not busy and w * h * 2 < viewport.width * viewport.height
-  derive cropping = chosen and not busy and not smallCrop and selection != desktop and (exporting or vectors or hasVectors(undone))
+  derive smallCrop = settledSelection and w * h * 2 < viewport.width * viewport.height
+  derive cropping = settledSelection and not smallCrop and selection != desktop and (exporting or vectors or hasVectors(undone))
   derive backdropStills = cropping ? stills : []
   derive painted = cropping ? selection : desktop
   derive inkMarks = smallCrop or adjusting ? [] : drawn
   derive visibleInk = inkMarks.length > 0 ? selection : painted
   derive room = match pointer { case some(at) => at.screen.clientRect, case none => none }
   derive display = match room { case some(r) => r, case none => desktop }
-  derive barCentringSpacer = chosen and not busy ? 2 * (x + w / 2 - display.x - display.width / 2) : 0
+  derive barCentringSpacer = settledSelection ? 2 * (x + w / 2 - display.x - display.width / 2) : 0
   derive barTop = display.y + barMargin()
   derive barFoot = display.y + display.height - barMargin() - barHeight()
   derive barBelow = y + h + barGap()
   derive barAbove = y - barGap() - barHeight()
-  derive barY = not chosen or busy ? display.y + display.height - barHeight() - barRise() : clamp(barBelow <= barFoot ? barBelow : barAbove >= barTop ? barAbove : y + h - barGap() - barHeight(), barTop, barFoot)
+  derive barY = not settledSelection ? display.y + display.height - barHeight() - barRise() : clamp(barBelow <= barFoot ? barBelow : barAbove >= barTop ? barAbove : y + h - barGap() - barHeight(), barTop, barFoot)
   derive hover = hit(hoverX, hoverY, x, y, w, h)
   derive aim = press(hover.zone, chosen, tool, marked, writing)
   derive cursor = match aim { case "nothing" => "default", case "select" => "crosshair", case "resize" => resizeCursor(hover.edgeX, hover.edgeY), case "move" => "move", case "write" => "text", case "draw" => "crosshair" }
@@ -272,12 +273,12 @@ component Koma
         anchorY = py
         fullWidth = false
         fullHeight = false
-        draft = [Mark(tool=tool.name, color=color, strokeWidth=size, fontSize=0, x0=px, y0=py, x1=px, y1=py, path=[], text="")]
+        draft = [Mark(tool=tool, color=color, strokeWidth=size, fontSize=0, x0=px, y0=py, x1=px, y1=py, path=[], text="")]
 
   action move(e: PointerEvent)
     let px = snap(e.offsetX, scale)
     let py = snap(e.offsetY, scale)
-    if chosen or drag == "select"
+    if shown
       hoverX = px
       hoverY = py
     match drag
@@ -343,9 +344,9 @@ component Koma
     if writing
       focus("words")
 
-  action pickTool(kind: Kind)
+  action pickTool(value: Tool)
     write()
-    tool = kind
+    tool = value
   action pickColor(value: string)
     color = value
   action pickSize(value: number)

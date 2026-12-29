@@ -559,11 +559,12 @@ test "the arrow keys move the tool, the colour and the weight"
   clock data
   tap "stage" drag 200 100 from 50 60
   type "Move" key "ArrowRight"
-  expect state tool.name == "pen"
   type "Red" key "ArrowRight"
-  expect state color == "#ffcc00"
   type "Medium" key "ArrowLeft"
-  expect state size == 2
+  tap "stage" drag 50 20 from 100 100
+  expect state marks.0.tool == "pen"
+  expect state marks.0.color == "#ffcc00"
+  expect state marks.0.strokeWidth == 2
 
 test "Tab stops once on the tools, the colours and the weights, at the one chosen"
   clock +1

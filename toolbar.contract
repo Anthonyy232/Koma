@@ -91,7 +91,7 @@ style Cell
 component Toolbar
   props
     dragging: bool
-    tool: Kind
+    tool: Tool
     color: string
     size: number
     writing: bool
@@ -112,8 +112,8 @@ component Toolbar
       transition="opacity duration.quick ease"
       row role="radiogroup" aria-label="Tool" gap=gap()
         for kind in kinds() key=kind.name
-          button appearance="none" class=Cell border-radius=cellRadius() width=cell() height=cell() press=pickTool(kind)
-            title=hint(kind.label, kind.key) aria-label=kind.label role="radio" aria-checked=(tool.name == kind.name) testId=kind.label
+          button appearance="none" class=Cell border-radius=cellRadius() width=cell() height=cell() press=pickTool(kind.name)
+            title=hint(kind.label, kind.key) aria-label=kind.label role="radio" aria-checked=(tool == kind.name) testId=kind.label
             aria-keyshortcuts=(writing ? "" : kind.key)
             Icon(d=kind.icon)
       Divider()
