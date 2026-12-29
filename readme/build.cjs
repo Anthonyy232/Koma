@@ -130,6 +130,7 @@ const crop = (file, x, y) => `<style>html, body { margin: 0; } img { position: a
       await render(browser, html, `${readme}/${name}-${scheme}.png`, { width: 1280, height: 560, scale: 1.6, transparent: true });
     }
   }
-  await render(browser, social, path.join(__dirname, '../social-preview.png'), { width: 1280, height: 640 });
+  await render(browser, social, path.join(site, 'social.png'), { width: 1280, height: 640 });
+  fs.copyFileSync(path.join(site, 'social.png'), path.join(__dirname, '../social-preview.png'));
   await browser.close();
 })();

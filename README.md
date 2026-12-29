@@ -9,7 +9,7 @@ Generated images for [Koma](https://github.com/Anthonyy232/Koma), kept off `main
 | `readme/demo.html` | The invented desktop Koma is captured over (`?dark` for the dark one) |
 | `readme/capture.cjs` | Shows the demo desktop full screen and drives Koma over it with `tools/peek`, into `readme/inputs/` |
 | `readme/build.cjs` | Writes `assets/icon*.png`, `.github/readme/*.png` and `site/img/*.webp` in the checkout, and `social-preview.png` here |
-| `social-preview.png` | The 1280x640 GitHub social preview |
+| `social-preview.png` | The 1280x640 GitHub social preview, also written to `site/img/social.png` in the app checkout |
 | `releases/banner.cjs` | Writes `releases/v<version>.png` from `releases/banners.json` |
 
 ## Setup
@@ -28,7 +28,7 @@ The commands below use [OxiPNG](https://github.com/oxipng/oxipng/releases/tag/v1
 
 ```bash
 node readme/build.cjs ../..
-oxipng -o 4 ../../.github/readme/*.png social-preview.png
+oxipng -o 4 ../../.github/readme/*.png social-preview.png ../../site/img/social.png
 ```
 
 The 256 px icon uses `assets/logo.svg`. The 16, 20, 24 and 32 px icons use `assets/logo-small.svg` to keep the gap open. `REGIONS` in the script names the part of a capture each picture shows: the hero and social preview show the whole 16:9 desktop, the feature panels and site a region of it, each whole on its stage with at least 40 px clear around it.
