@@ -6,9 +6,18 @@ if (-not $commit) { throw 'exact.mjs records no Exact commit' }
 
 . "$PSScriptRoot\native.ps1"
 
+function Get-OverlayPatchId([string]$Path) {
+    $OutputEncoding = [Text.UTF8Encoding]::new($false)
+    $id = Get-Content -LiteralPath $Path -Encoding UTF8 | git patch-id --verbatim
+    if ($LASTEXITCODE) { throw 'Could not identify the Exact overlay patch.' }
+    $id
+}
+
 git -C $root config --get core.hooksPath | Out-Null
 if ($LASTEXITCODE -eq 1) {
     Invoke-Native git -C $root config --local core.hooksPath .githooks
+} elseif ($LASTEXITCODE) {
+    throw 'Could not read the Git hooks path.'
 }
 
 $patch = Join-Path $root 'patches\exact-overlay.patch'
@@ -17,13 +26,16 @@ if (-not (Test-Path $exact)) {
     Invoke-Native git -C $exact remote add origin https://github.com/expo/exact.git
 }
 $head = git -C $exact rev-parse --verify --quiet HEAD
+if ($LASTEXITCODE -notin 0, 1) { throw 'Could not read the Exact checkout revision.' }
+$changingPin = $head -ne $commit
 Invoke-Native git -C $exact diff --cached --exit-code --name-only
-$overlayDiff = Invoke-Native git -C $exact diff --binary
-$changes = $overlayDiff | git patch-id --verbatim
-$installedPatch = $patch
-$scratch = $null
+$scratch = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))
 try {
-    if ($changes -and $head -ne $commit) {
+    $overlayDiff = Join-Path $scratch 'working.patch'
+    Invoke-Native git -C $exact diff --binary "--output=$overlayDiff"
+    $overlayId = Get-OverlayPatchId $overlayDiff
+    $installedPatch = $patch
+    if ($overlayId -and $changingPin) {
         $source = if ((Invoke-Native git -C $root show HEAD:exact.mjs) -match $head) {
             'HEAD'
         } else {
@@ -31,23 +43,22 @@ try {
             if ($update) { "$update^" }
         }
         if ($source) {
-            $scratch = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()))
             Invoke-Native git -C $root "--work-tree=$scratch" restore "--source=$source" --worktree -- patches/exact-overlay.patch
             $installedPatch = Join-Path $scratch 'patches\exact-overlay.patch'
         }
     }
-    if ($changes -and $changes -cne (Get-Content -Encoding UTF8 $installedPatch | git patch-id --verbatim)) {
+    if ($overlayId -and $overlayId -cne (Get-OverlayPatchId $installedPatch)) {
         throw 'Unexpected edits in vendor/exact. Preserve them before setup.'
     }
-    if ($head -ne $commit) {
+    if ($changingPin) {
         Invoke-Native git -C $exact fetch --depth 1 origin $commit
-        if ($changes) { Invoke-Native git -C $exact apply --reverse $installedPatch }
+        if ($overlayId) { Invoke-Native git -C $exact apply --reverse $installedPatch }
         Invoke-Native git -C $exact checkout --quiet --detach FETCH_HEAD
     }
 } finally {
-    if ($scratch) { Remove-Item -LiteralPath $scratch.FullName -Recurse -Force }
+    Remove-Item -LiteralPath $scratch.FullName -Recurse -Force
 }
-if (-not $changes -or $head -ne $commit) {
+if (-not $overlayId -or $changingPin) {
     Invoke-Native git -C $exact apply --whitespace=nowarn $patch
 }
 
