@@ -275,19 +275,16 @@ component Koma
         fullHeight = false
         draft = [Mark(tool=tool, color=color, strokeWidth=size, fontSize=0, x0=px, y0=py, x1=px, y1=py, path=[], text="")]
 
-  action move(e: PointerEvent)
+  action track(released: bool, e: PointerEvent)
     let px = snap(e.offsetX, scale)
     let py = snap(e.offsetY, scale)
-    if shown
+    if shown and (not released or drag != "idle")
       hoverX = px
       hoverY = py
     match drag
       case "idle"
       case "select"
-        x = min(anchorX, px)
-        y = min(anchorY, py)
-        w = mag(px - anchorX)
-        h = mag(py - anchorY)
+        bounds(anchorX, anchorY, px, py, released)
       case "move"
         x = clamp(px - anchorX, 0, viewport.width - w)
         y = clamp(py - anchorY, 0, viewport.height - h)
@@ -298,46 +295,59 @@ component Koma
         let right = resizeEdge(resizeFrom.x + resizeFrom.width, resizeEdgeX == 1, dx, viewport.width)
         let top = resizeEdge(resizeFrom.y, resizeEdgeY == -1, dy, viewport.height)
         let bottom = resizeEdge(resizeFrom.y + resizeFrom.height, resizeEdgeY == 1, dy, viewport.height)
-        x = min(left, right)
-        y = min(top, bottom)
-        w = mag(right - left)
-        h = mag(bottom - top)
+        bounds(left, top, right, bottom, released)
       case "draw"
-        if not directRedaction
-          if not fullWidth and not withinSketch(px, anchorX)
-            fullWidth = true
-          if not fullHeight and not withinSketch(py, anchorY)
-            fullHeight = true
-        draft = draft.map(d => extend(d, px, py))
+        let stroke = draft.map(d => extend(d, px, py))
+        if released
+          finishDrawing(stroke)
+        else
+          if not directRedaction
+            if not fullWidth and not withinSketch(px, anchorX)
+              fullWidth = true
+            if not fullHeight and not withinSketch(py, anchorY)
+              fullHeight = true
+          draft = stroke
+    if released
+      endDrag()
 
-  action up(e: PointerEvent)
-    if drag != "idle"
-      move(e)
+  action bounds(x0: number, y0: number, x1: number, y1: number, released: bool)
+    let width = mag(x1 - x0)
+    let height = mag(y1 - y0)
+    x = min(x0, x1)
+    y = min(y0, y1)
+    w = width
+    h = height
+    if released
+      finishBounds(width, height)
+
+  action finishBounds(width: number, height: number)
+    if width < minSelection() or height < minSelection()
+      if drag == "resize"
+        x = resizeFrom.x
+        y = resizeFrom.y
+        w = resizeFrom.width
+        h = resizeFrom.height
+      else
+        w = 0
+        h = 0
+    else
+      chosen = true
+
+  action finishDrawing(stroke: Mark[])
+    let meant = stroke.filter(d => meantMark(d))
+    if meant.length > 0
+      marks = marks.concat(meant)
+      undone = []
+    draft = []
+
+  action cancelDrag
+    if drag == "select" or drag == "resize"
+      finishBounds(w, h)
+    if drag == "draw"
+      finishDrawing(draft)
     endDrag()
 
   action endDrag
-    let tooSmall = w < minSelection() or h < minSelection()
-    match drag
-      case "idle"
-      case "select"
-        if tooSmall
-          w = 0
-          h = 0
-        else
-          chosen = true
-      case "move"
-      case "resize"
-        if tooSmall
-          x = resizeFrom.x
-          y = resizeFrom.y
-          w = resizeFrom.width
-          h = resizeFrom.height
-      case "draw"
-        let meant = draft.filter(d => meantMark(d))
-        if meant.length > 0
-          marks = marks.concat(meant)
-          undone = []
-        draft = []
     drag = "idle"
     if stills.length > 1 or room != some(desktop)
       send pointer = getPointerPosition()
@@ -426,7 +436,7 @@ component Koma
               border-radius=4 background-color="hud.ink" box-shadow="0 0 0 1px shade, 0 1px 3px shade"
 
         box testId="stage" position="absolute" inset=0 cursor=cursor touch-action="none"
-          pointerdown=down pointermove=move pointerup=up pointercancel=endDrag
+          pointerdown=down pointermove=track(false) pointerup=track(true) pointercancel=cancelDrag
 
         if writing
           input id="words" testId="words" value=words input=typed submit=write aria-label="Text"
