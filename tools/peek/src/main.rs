@@ -1,4 +1,4 @@
-use std::{fs::File, io::BufWriter, process::Child, thread::sleep, time::Duration};
+use std::{fs::File, io::BufWriter, path::Path, process::Child, thread::sleep, time::Duration};
 use windows_sys::Win32::{
     Foundation::{CloseHandle, HWND, LPARAM, POINT, RECT},
     Graphics::Gdi::{
@@ -135,35 +135,7 @@ fn perform(verb: &str, rest: &str, child: &mut Option<Child>) -> Result<(), Stri
                 let [x, y] = numbers(rest)?;
                 [x, y, x, y]
             };
-            // Per point: a display waking mid-drag moves the window.
-            let on_screen = |x: i32, y: i32| {
-                let mut point = POINT { x, y };
-                unsafe { ClientToScreen(largest_koma_window(), &mut point) };
-                point
-            };
-            for (x, y) in [(x, y), (x2, y2)] {
-                if !is_koma(unsafe { WindowFromPoint(on_screen(x, y)) }) {
-                    return Err(format!("{x},{y} is not on Koma's window; no input sent"));
-                }
-            }
-            let at = |x: i32, y: i32, flags: u32| {
-                let point = on_screen(x, y);
-                pointer(point.x, point.y, flags)
-            };
-            at(x, y, 0);
-            if verb != "move" {
-                at(x, y, MOUSEEVENTF_LEFTDOWN);
-            }
-            if verb == "drag" {
-                for i in 1..=12 {
-                    sleep(Duration::from_millis(20));
-                    at(x + (x2 - x) * i / 12, y + (y2 - y) * i / 12, 0);
-                }
-            }
-            if verb != "move" {
-                sleep(Duration::from_millis(40));
-                at(x2, y2, MOUSEEVENTF_LEFTUP);
-            }
+            pointer_step(verb, [x, y, x2, y2], screen_point, pointer)?;
         }
         _ => return Err("unknown step".into()),
     }
@@ -190,17 +162,26 @@ fn numbers<const N: usize>(text: &str) -> Result<[i32; N], String> {
         .map_err(|n: Vec<i32>| format!("{N} numbers wanted, {} given", n.len()))
 }
 
+fn is_koma_image(path: &str) -> bool {
+    Path::new(path).ends_with("Koma.exe")
+}
+
 fn is_koma(window: HWND) -> bool {
     let mut owner = 0;
     let mut name = [0u16; 1024];
     let mut length = name.len() as u32;
     unsafe {
-        GetWindowThreadProcessId(window, &mut owner);
+        if GetWindowThreadProcessId(window, &mut owner) == 0 {
+            return false;
+        }
         let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, owner);
-        QueryFullProcessImageNameW(process, 0, name.as_mut_ptr(), &mut length);
+        if process.is_null() {
+            return false;
+        }
+        let found = QueryFullProcessImageNameW(process, 0, name.as_mut_ptr(), &mut length);
         CloseHandle(process);
+        found != 0 && is_koma_image(&String::from_utf16_lossy(&name[..length as usize]))
     }
-    String::from_utf16_lossy(&name[..length as usize]).ends_with("Koma.exe")
 }
 
 fn largest_koma_window() -> HWND {
@@ -219,23 +200,75 @@ fn largest_koma_window() -> HWND {
     largest.0
 }
 
-fn pointer(x: i32, y: i32, flags: u32) {
-    let PixelRect {
-        x: left,
-        y: top,
-        width,
-        height,
-    } = desktop();
+// A display waking mid-drag can move the window between points.
+fn screen_point(x: i32, y: i32) -> Result<POINT, String> {
+    let window = largest_koma_window();
+    let mut point = POINT { x, y };
+    if window.is_null() || unsafe { ClientToScreen(window, &mut point) } == 0 {
+        return Err("could not locate Koma's window".into());
+    }
+    if !is_koma(unsafe { WindowFromPoint(point) }) {
+        return Err(format!("{x},{y} is not on Koma's window"));
+    }
+    Ok(point)
+}
+
+fn pointer_step(
+    verb: &str,
+    [x, y, x2, y2]: [i32; 4],
+    mut locate: impl FnMut(i32, i32) -> Result<POINT, String>,
+    mut emit: impl FnMut(Option<POINT>, u32),
+) -> Result<(), String> {
+    if verb == "drag" {
+        locate(x2, y2)?;
+    }
+    emit(Some(locate(x, y)?), 0);
+    if verb == "move" {
+        return Ok(());
+    }
+    emit(Some(locate(x, y)?), MOUSEEVENTF_LEFTDOWN);
+    let mut finish = || {
+        if verb == "drag" {
+            for i in 1..=12 {
+                sleep(Duration::from_millis(20));
+                let point = locate(x + (x2 - x) * i / 12, y + (y2 - y) * i / 12)?;
+                emit(Some(point), 0);
+            }
+        }
+        sleep(Duration::from_millis(40));
+        locate(x2, y2)
+    };
+    let end = finish();
+    emit(end.as_ref().ok().copied(), MOUSEEVENTF_LEFTUP);
+    end.map(|_| ())
+}
+
+fn absolute_coordinate(position: i32, origin: i32, extent: i32) -> i32 {
+    let offset = i64::from(position) - i64::from(origin);
+    let extent = i64::from(extent);
+    // Windows truncates absolute input to pixels. Rounding down can hit the previous pixel.
+    ((offset * 65_536 + extent - 1) / extent) as i32
+}
+
+fn pointer(point: Option<POINT>, flags: u32) {
+    let mut mouse = MOUSEINPUT {
+        dwFlags: flags,
+        ..Default::default()
+    };
+    if let Some(point) = point {
+        let PixelRect {
+            x: left,
+            y: top,
+            width,
+            height,
+        } = desktop();
+        mouse.dx = absolute_coordinate(point.x, left, width);
+        mouse.dy = absolute_coordinate(point.y, top, height);
+        mouse.dwFlags |= MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK;
+    }
     send(INPUT {
         r#type: INPUT_MOUSE,
-        Anonymous: INPUT_0 {
-            mi: MOUSEINPUT {
-                dx: ((x - left) * 65535 + width / 2) / (width - 1),
-                dy: ((y - top) * 65535 + height / 2) / (height - 1),
-                dwFlags: flags | MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK,
-                ..Default::default()
-            },
-        },
+        Anonymous: INPUT_0 { mi: mouse },
     });
 }
 
@@ -433,6 +466,46 @@ fn shot(path: &str, rect: PixelRect) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_whole_executable_name_must_match() {
+        assert!(is_koma_image(r"C:\Apps\Koma.exe"));
+        assert!(!is_koma_image(r"C:\Apps\OtherKoma.exe"));
+        assert!(!is_koma_image(r"C:\Koma.exe\helper.exe"));
+    }
+
+    #[test]
+    fn absolute_coordinates_land_on_the_checked_pixel() {
+        for (origin, extent) in [(0, 1920), (-19_200, 38_400)] {
+            for position in origin..origin + extent {
+                let code = absolute_coordinate(position, origin, extent);
+                assert!((0..=65_535).contains(&code));
+                let pixel = i64::from(code) * i64::from(extent) / 65_536;
+                assert_eq!(i64::from(origin) + pixel, i64::from(position));
+            }
+        }
+    }
+
+    #[test]
+    fn a_blocked_drag_releases_without_moving_onto_the_obstruction() {
+        let mut events = Vec::new();
+        let result = pointer_step(
+            "drag",
+            [100, 100, 340, 100],
+            |x, y| match x {
+                210..=230 => Err("obstruction".into()),
+                _ => Ok(POINT { x, y }),
+            },
+            |point, flags| events.push((point.map(|p| p.x), flags)),
+        );
+        assert_eq!(result, Err("obstruction".into()));
+        assert_eq!(events.pop(), Some((None, MOUSEEVENTF_LEFTUP)));
+        assert!(events.contains(&(Some(100), MOUSEEVENTF_LEFTDOWN)));
+        for (x, flags) in events {
+            assert!(x.unwrap() < 210);
+            assert_ne!(flags, MOUSEEVENTF_LEFTUP);
+        }
+    }
 
     #[test]
     fn rgb_reuses_the_bitmap_and_ignores_the_unused_fourth_byte() {
