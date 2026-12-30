@@ -13,8 +13,8 @@ try {
     $failures += Invoke-Native git ls-files '*.md' '*.mdc' '*.txt' | Where-Object { $_ -notin $docs } |
         ForEach-Object { "${_}: notes, plans and reports stay out of the repo" }
 
-    $patches = Invoke-Native git ls-files patches
-    if ("$patches" -ne 'patches/exact-overlay.patch') { $failures += "patches/: one patch, exact-overlay.patch, and Exact's other gaps go upstream" }
+    $pin = (Get-Content -Raw exact3.commit).Trim()
+    if ($pin -notmatch '^[0-9a-f]{40}$') { $failures += 'exact3.commit: pin one full Exact 3 commit SHA' }
 
     $failures += git grep -n -E 'cfg\(.*(target_os|windows|unix|target_family)|std::os::|windows(_sys)?::' -- data |
         ForEach-Object { "${_}: platform code in the data module" }

@@ -1,5 +1,8 @@
 target/
 /vendor/
+/modules/global-shortcuts/
+/modules/screen-capture/
+/modules/screenshots/
 /node_modules/
 /.exact/
 /dist-windows/

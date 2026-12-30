@@ -29,6 +29,8 @@ jobs:
       - run: scripts/check.ps1
         env:
           COMMIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - name: Build and verify the portable executable
+        run: scripts/build.ps1
       - name: Check the tree is clean
         shell: bash
         run: |

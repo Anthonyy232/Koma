@@ -1,27 +1,8 @@
-shape Keys
-  shown: string
-  more: string[]
-
-enum Host
-  "windows"
-  "macos"
-  "linux"
-
-fn hostOf(platform: string): Host = match platform { case "macos" => "macos", case "linux" => "linux", else => "windows" }
-fn captureKey(host: Host): string = host == "macos" ? "Meta+Shift+2" : "PrintScreen"
-fn redoKeys(host: Host): Keys = Keys(shown="Mod+Shift+Z", more=(host == "macos" ? [] : ["Mod+Y"]))
-fn loginLabel(host: Host): string = host == "macos" ? "Open at Login" : "Start at login"
-
-fn shortcutError(host: Host, key: string, reason: option<string>): string = reason == some("in-use") ? `Another app is using ${key}.` : reason == some("reserved") ? reservedKey(host, key) : `Koma couldn’t register ${key}.`
-fn reservedKey(host: Host, key: string): string = match host {
-  case "windows" => `Windows is keeping ${key} for itself. In Settings, under Accessibility, Keyboard, turn off “Use the Print screen key to open screen capture”.`,
-  case "macos" => `macOS won’t let Koma use ${key}.`,
-  case "linux" => `The system is keeping ${key} for itself.`
+fn shortcutError(reason: string) -> string = match reason {
+  case "taken" => "Another app is using Print Screen.",
+  case "reserved" => "Windows is keeping Print Screen for itself. In Settings, under Accessibility, Keyboard, turn off “Use the Print screen key to open screen capture”.",
+  case _ => "Koma couldn’t register Print Screen."
 }
-
-fn screenshotName(host: Host, at: number, offset: number): string = `Screenshot ${timestamp(host, formatDate(at, offset, "iso"), formatTime(at, offset, "iso"))}.png`
-fn timestamp(host: Host, date: string, time: string): string = match host {
-  case "windows" => `${date} ${time.replaceAll(":", "")}`,
-  case "macos" => `${date} at ${time.replaceAll(":", ".")}`,
-  case "linux" => `from ${date} ${time.replaceAll(":", "-")}`
-}
+fn pair(n: number) -> string = n < 10 ? `0${n}` : n.toString()
+fn timestamp(seconds: number) -> string = `${pair(floor(seconds / 3600) % 24)}${pair(floor(seconds / 60) % 60)}${pair(seconds % 60)}`
+fn screenshotName(at: number, offset: number) -> string = `Screenshot ${formatDate(at, offset, "iso")} ${timestamp(floor(at / 1000) + offset * 60)}.png`

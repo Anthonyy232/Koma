@@ -30,22 +30,22 @@ jobs:
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Find the newest Exact 2 release commit
+      - name: Find the newest Exact 3 commit
         id: upstream
         run: |
-          pinned=$(sed -n 's/^const commit = "\([0-9a-f]\{40\}\)";$/\1/p' exact.mjs)
-          newest=$(git ls-remote --exit-code https://github.com/expo/exact.git refs/heads/exact2-release | cut -f1)
+          pinned=$(cat exact3.commit)
+          newest=$(git ls-remote --exit-code https://github.com/expo/exact.git refs/heads/main | cut -f1)
           echo "newest=$newest" >> "$GITHUB_OUTPUT"
-          echo "title=build: move exact to ${newest:0:8}" >> "$GITHUB_OUTPUT"
+          echo "title=build: move exact3 to ${newest:0:8}" >> "$GITHUB_OUTPUT"
           issue=$(gh issue list --state open --search "in:title \"$ISSUE_TITLE\"" --json number,title --jq ".[] | select(.title == \"$ISSUE_TITLE\") | .number")
           echo "issue=$issue" >> "$GITHUB_OUTPUT"
           if [ "$newest" = "$pinned" ]; then
-            echo "Exact is already at $newest"
+            echo "Exact 3 is already at $newest"
           else
-            sed -i "s/^const commit = \"$pinned\";$/const commit = \"$newest\";/" exact.mjs
+            printf '%s\n' "$newest" > exact3.commit
             echo "moved=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Fetch Exact and apply the overlay patch
+      - name: Set up Exact 3 and app modules
         id: setup
         if: steps.upstream.outputs.moved
         uses: ./.github/actions/setup
@@ -55,7 +55,8 @@ jobs:
         shell: pwsh
         run: |
           . ./scripts/native.ps1
-          Invoke-Native bun exact.mjs lock
+          $env:RUSTUP_TOOLCHAIN = Get-ExactToolchain
+          Invoke-Native cargo update
           ./scripts/check.ps1
       - name: Open or update the pull request
         if: steps.upstream.outputs.moved
@@ -67,9 +68,10 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -c "$BRANCH"
-          git commit -am "$TITLE"
+          git add exact3.commit Cargo.lock
+          git commit -m "$TITLE"
           git push --force origin "$BRANCH"
-          body="Moves the Exact pin to expo/exact@$NEWEST, which applies the overlay patch and passes the checks in $RUN_URL.
+          body="Moves the Exact 3 pin to expo/exact@$NEWEST and passes the checks in $RUN_URL.
 
           Pull requests opened with GITHUB_TOKEN start no workflows, so Checks has not run here: close and reopen this pull request to run it before merging."
           if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
@@ -88,7 +90,7 @@ jobs:
           CHECKS: ${{ steps.checks.outcome }}
           ISSUE: ${{ steps.upstream.outputs.issue }}
         run: |
-          if [ "$SETUP" = failure ]; then step='fetching Exact and applying patches/exact-overlay.patch'
+          if [ "$SETUP" = failure ]; then step='fetching Exact 3 and preparing the app modules'
           elif [ "$CHECKS" = failure ]; then step='refreshing Cargo.lock and running the checks'
           else step='opening the pull request'; fi
           body="Moving the Exact pin to expo/exact@$NEWEST fails at $step: $RUN_URL"

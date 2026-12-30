@@ -2,12 +2,18 @@
 
 A screenshot tool for Windows, written in Exact contract files with Rust for the pixels.
 
-`scripts\setup.ps1` fetches Exact, `scripts\check.ps1` checks the app, and `scripts\build.ps1` builds `dist-windows\Koma.exe` with the version from `app.json`.
+`scripts\setup.ps1` checks out the Exact 3 commit in `exact3.commit`. `scripts\check.ps1` runs the Windows compatibility check, hostless journeys and Rust checks. `scripts\build.ps1` builds and verifies `dist-windows\Koma.exe` with the version from `app.json`.
 
 - CI runs `ruby .github/check-workflows.rb` to check job timeouts and action pins.
 - Pushing, amending and force-pushing are allowed. Ask before publishing a release or submitting to a store.
 - The README is for users: update it only for a feature big enough that they would care.
 - Koma pictures whatever is on screen. Run it over invented content when capturing for docs, never the owner's windows.
+
+## Windows verification
+
+Run `cargo bench --locked --bench editor` for synthetic 1080p and 4K captures. It measures CPU time through recording the GPU commands. Use `bun scripts/benchmark.mjs` for hostless journey timings.
+
+On a synthetic Windows desktop, check the portable build against [the migration checklist](https://github.com/Anthonyy232/Koma/issues/15). The hostless tests drive buttons. Check the tool keys, both redo chords, Tab, the arrow keys and right-click in the running app. With the text field focused, check that Ctrl+Z edits text, Ctrl+S leaves the capture open and Escape cancels only the text.
 
 ## Release notes
 

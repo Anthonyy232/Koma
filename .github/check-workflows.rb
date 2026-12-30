@@ -39,10 +39,12 @@ abort "Missing workflows or local actions" if workflows.empty? || actions.empty?
   end
 end
 
-minimum = File.read("exact.mjs")[/ensureBun\("(\d+\.\d+\.\d+)"\)/, 1]
+pin = File.read("exact3.commit").strip
+abort "exact3.commit must contain one full Exact 3 commit SHA" unless pin.match?(/\A[0-9a-f]{40}\z/)
+minimum = File.read("package.json")[/"packageManager":\s*"bun@(\d+\.\d+\.\d+)"/, 1]
 setup = YAML.safe_load_file(".github/actions/setup/action.yml")
 bun = setup.dig("runs", "steps").find { |step| step["uses"]&.start_with?("oven-sh/setup-bun@") }
 version = bun&.dig("with", "bun-version")
 unless minimum && version&.match?(/\A\d+\.\d+\.\d+\z/) && Gem::Version.new(version) >= Gem::Version.new(minimum)
-  abort "Pin Bun in the setup action at or above Exact's minimum (#{minimum})"
+  abort "Pin Bun in the setup action at or above the app's packageManager version (#{minimum})"
 end

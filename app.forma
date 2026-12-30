@@ -8,7 +8,6 @@ theme
   hud.selected = rgba(255, 255, 255, 0.2)  scheme=fixed
   hud.action = #0a84ff  scheme=fixed
   hud.action-hover = #339dff  scheme=fixed
-  hud.shadow: box-shadow = 0px 0px 0px 1px rgba(255, 255, 255, 0.16), 0px 12px 32px rgba(0, 0, 0, 0.45)
   hud.ring = rgba(255, 255, 255, 0.4)  scheme=fixed
   shade = rgba(0, 0, 0, 0.45)  scheme=fixed
   duration.quick = 120ms
