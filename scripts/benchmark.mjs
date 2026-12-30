@@ -21,6 +21,7 @@ answer call "captureScreens" with ${JSON.stringify(snapshot)}
 answer events "hotkey" with [at 0 {"registered":true,"reason":"","presses":0}]
 answer events "login" with [at 0 {"enabled":false,"status":"notRegistered","launchedAtLogin":false}]
 answer call "releaseScreens" with true
+answer call "discardPicture" with false
 answer call "saveScreenshot" with "saved"
 
 test "select, redact, draw and resize":

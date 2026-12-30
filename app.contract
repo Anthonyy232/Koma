@@ -115,6 +115,7 @@ component Koma:
 
   derive visible = !page.persisted && page.visibilityState == "visible"
   derive live = visible && frozen != none
+  derive loginFailed = visible && failed(login) && frozen == none
   derive snapshot = frozen ?? Snapshot(left=0, top=0, width=viewport.width, height=viewport.height, pointerX=0, pointerY=0, displays=[])
   derive scale = snapshot.width / viewport.width
   derive outdated = openedWidth != viewport.width || openedHeight != viewport.height
@@ -124,7 +125,7 @@ component Koma:
   derive written = words == "" ? [] : [Mark(tool="text", color=color, strokeWidth=0, fontSize=fontSize, x0=tx, y0=textCenter, x1=tx, y1=textCenter, path="", text=words)]
   derive placed = written.length == 0 ? marks : marks.concat(written)
   derive ahead = written.length > 0 ? [] : undone
-  derive deliveryFailed = renderFailed || failed(copied) || failed(saved) || saved == some("exists")
+  derive deliveryFailed = renderFailed || failed(copied) || failed(saved) || (!pending(saved) && saved == some("exists"))
   derive exporting = leaving != "nowhere" && !deliveryFailed
   derive shown = chosen || drag == "select"
   derive marked = placed.length > 0
@@ -154,10 +155,11 @@ component Koma:
   task follow key=hotkey.presses:
     change(heard)
   action heard:
-    if hotkey.presses > 0 && !live && !pending(frozen) && !pending(forgotten):
+    if hotkey.presses > 0 && !live:
       begin()
   action begin:
-    send frozen = captureScreens()
+    if !exporting && !pending(frozen) && !pending(forgotten):
+      send frozen = captureScreens()
   action open:
     chosen = false
     x = 0
@@ -176,7 +178,7 @@ component Koma:
   task arrive when visible && current(login) && (!login.launchedAtLogin || page.restores > 0) key=page.restores:
     after(1, start)
   action start:
-    if frozen == none && !pending(frozen):
+    if frozen == none:
       begin()
   task lost when failed(frozen):
     after(1, giveUp)
@@ -185,19 +187,29 @@ component Koma:
     if visible:
       hideWindow()
 
-  task outlived when live && outdated key=page.restores:
+  task outlived when live && outdated && !exporting key=page.restores:
     after(1, finish)
+  task sweep mount:
+    after(1, discard)
+  task abandoned when deliveryFailed && leaving != "nowhere" key=leaving:
+    change(cleanupPicture)
+  action cleanupPicture:
+    if rendered || failed(discarded):
+      discard()
+  action discard:
+    send discarded = discardPicture()
+    rendered = false
   action clearMarks:
     put([], [])
     draft = []
   action finish:
     hideWindow()
-    clearMarks()
-    frozen = none
-    send forgotten = releaseScreens()
-    if rendered:
-      send discarded = discardPicture()
-      rendered = false
+    if frozen != none:
+      clearMarks()
+      leaving = "nowhere"
+      frozen = none
+      send forgotten = releaseScreens()
+      cleanupPicture()
 
   action startAtLogin(start: bool):
     send registered = setLoginItem(enabled=start)
@@ -343,7 +355,7 @@ component Koma:
     focus("stage")
 
   action leave(how: enum<"copy", "save">):
-    if drag == "idle" && live && !exporting:
+    if drag == "idle" && live && !exporting && !pending(discarded):
       let area = chosen ? selection : desktop
       let original = first(snapshot.displays.filter(s => !marked && displayRect(s, snapshot.left, snapshot.top, scale) == area))
       write()
@@ -383,11 +395,14 @@ component Koma:
 
   view:
     main position="relative" width="100%" height="100%" overflow="hidden":
-      if live && unavailable:
+      if loginFailed || (live && unavailable && !exporting):
         column position="absolute" inset=0 align-items="center" justify-content="center" gap=8 background-color="shade":
-          text "Koma couldn’t display the screenshot. Check that your graphics driver supports Vulkan." class=Label
+          if loginFailed:
+            text "Koma couldn’t check Start at login. No screenshot was taken." class=Label
+          else:
+            text "Koma couldn’t display the screenshot. Check that your graphics driver supports Vulkan." class=Label
           button "Close" press=finish aria-keyshortcuts="Escape"
-      elif live:
+      elif live || exporting:
         canvas id="ink"
           testId="ink"
           surface=ink(pixelWidth=snapshot.width, pixelHeight=snapshot.height, ratio=scale,
@@ -482,6 +497,11 @@ component Koma:
         column position="absolute" left=display.x width=display.width top=(display.y + 16) gap=8 align-items="center" pointer-events="none":
           if leaving != "nowhere" && deliveryFailed:
             text (leaving == "save" ? "Couldn’t save the picture." : "Couldn’t copy the picture.") testId="failure"
+              class=Label
+              border-radius=cellRadius()
+              role="status"
+          if failed(discarded):
+            text "Koma couldn’t delete the temporary screenshot." testId="cleanup-failure"
               class=Label
               border-radius=cellRadius()
               role="status"

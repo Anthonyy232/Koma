@@ -3,6 +3,7 @@ epoch "2026-12-01T04:15:31Z"
 time-zone "America/New_York"
 answer call "captureScreens" with {"left":0,"top":0,"width":1440,"height":900,"pointerX":120,"pointerY":120,"displays":[{"image":"app:/data/modules/screen-capture/0.png","left":0,"top":0,"width":1440,"height":900,"scale":1,"primary":true}]}
 answer call "releaseScreens" with true
+answer call "discardPicture" with false
 answer call "writeImage" with null
 answer call "saveScreenshot" with "saved"
 answer events "hotkey" with [at 0 {"registered":true,"reason":"","presses":0}]
@@ -615,6 +616,47 @@ test "Save cannot redirect a pending copy":
   expect sent releaseScreens times == 1
   expect tree missing "stage"
 
+test "Print Screen cannot replace a hidden capture while it is copying":
+  answer events "hotkey" with [at 0 {"registered":true,"reason":"","presses":0}, at 100 {"registered":true,"reason":"","presses":1}]
+  clock +1
+  clock data
+  defer call "writeImage"
+  tap "Copy"
+  prefer visibility-state hidden
+  clock +100
+  clock data
+  expect sent captureScreens times == 1
+  release call "writeImage"
+  clock settle
+  expect sent releaseScreens times == 1
+
+test "resizing during a copy keeps the source until the clipboard finishes":
+  clock +1
+  clock data
+  defer call "writeImage"
+  tap "Copy"
+  resize 1366x768
+  clock +10
+  expect sent releaseScreens times == 0
+  release call "writeImage"
+  clock settle
+  expect sent releaseScreens times == 1
+  expect tree missing "stage"
+
+test "a filename collision after resizing releases the old desktop":
+  clock +1
+  clock data
+  defer call "saveScreenshot"
+  answer call "saveScreenshot" with "exists"
+  tap "Save"
+  resize 1366x768
+  clock +10
+  expect sent releaseScreens times == 0
+  release call "saveScreenshot"
+  clock settle
+  expect sent releaseScreens times == 1
+  expect tree missing "stage"
+
 test "a failed copy clears when saving":
   clock +1
   clock data
@@ -795,13 +837,26 @@ test "an existing file leaves the capture available for another save":
   expect text "failure" == "Couldn’t save the picture."
   expect sent releaseScreens times == 0
   answer call "saveScreenshot" with "saved"
+  defer call "saveScreenshot"
   clock +1000
   tap "Save"
+  expect tree missing "failure"
+  tap "Cancel"
+  expect sent releaseScreens times == 0
+  release call "saveScreenshot"
   clock settle
   expect sent saveScreenshot times == 2
   expect sent saveScreenshot.0.destination == "screenshots:/Screenshot 2026-11-30 231532.png"
   expect sent releaseScreens times == 1
   expect tree missing "stage"
+
+test "an unreadable login registration offers a way out without capturing":
+  answer events "login" with [] error at 0
+  clock settle
+  expect sent captureScreens times == 0
+  tap "Close"
+  expect sent releaseScreens times == 0
+  expect no failures
 
 test "starting at login waits for the capture key":
   answer events "login" with [at 0 {"enabled":true,"status":"enabled","launchedAtLogin":true}]
@@ -809,10 +864,21 @@ test "starting at login waits for the capture key":
   clock +1
   clock data
   expect sent captureScreens times == 0
+  expect sent discardPicture times == 1
   clock +100
   clock data
   expect sent captureScreens times == 1
   expect tree has "stage"
+
+test "a failed startup cleanup warns the user and retries when the capture ends":
+  fail call "discardPicture" as unavailable times 1
+  clock +1
+  clock data
+  expect tree has "cleanup-failure"
+  answer call "discardPicture" with true
+  tap "Cancel"
+  clock settle
+  expect sent discardPicture times == 2
 
 test "an edited picture never sends the untouched desktop to the clipboard":
   clock +1
@@ -822,5 +888,9 @@ test "an edited picture never sends the untouched desktop to the clipboard":
   tap "stage" drag 200 100 from 50 60
   tap "Copy"
   expect state rendered == true
+  prefer visibility-state hidden
+  clock +1
+  expect tree has "ink"
+  expect sent discardPicture times == 1
   expect sent writeImage times == 0
   expect sent releaseScreens times == 0
