@@ -14,7 +14,7 @@ updates:
     commit-message:
       prefix: chore(deps)
   - package-ecosystem: cargo
-    directory: /
+    directories: [/, /tools/peek]
     schedule:
       interval: monthly
     cooldown:

@@ -11,10 +11,12 @@ try {
     Invoke-Exact check windows --release
     Invoke-Exact test --target windows
     Invoke-Native bun scripts/benchmark.mjs --check
-    Invoke-Native cargo fmt --check
-    # Quoted because PowerShell drops a bare -- from a function's arguments.
-    Invoke-Native cargo clippy --locked --all-targets '--' -D warnings
-    Invoke-Native cargo test --locked
+    foreach ($manifest in 'Cargo.toml', 'tools/peek/Cargo.toml') {
+        Invoke-Native cargo fmt --manifest-path $manifest --check
+        # Quoted because PowerShell drops a bare -- from a function's arguments.
+        Invoke-Native cargo clippy --manifest-path $manifest --locked --all-targets '--' -D warnings
+        Invoke-Native cargo test --manifest-path $manifest --locked
+    }
 } finally {
     $env:RUSTUP_TOOLCHAIN = $previousToolchain
     Pop-Location
