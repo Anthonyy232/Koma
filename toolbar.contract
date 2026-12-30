@@ -107,6 +107,7 @@ component Toolbar:
     // Keep buttons mounted during drags so their shortcuts still work.
     row testId="bar"
       class=Bar
+      cursor="default"
       flex-direction=(rows == 1 ? "row" : "column")
       flex-shrink=0
       height=barHeight(rows)
@@ -118,7 +119,7 @@ component Toolbar:
       transition="opacity duration.quick ease"
       pointer-events=(dragging ? "none" : "auto")
       row gap=gap() align-items="center" flex-direction=(rows == 4 ? "column" : "row"):
-        row role="group" aria-label="Tool" gap=gap():
+        row role="radiogroup" aria-label="Tool" gap=gap():
           for kind in kinds() key=kind.name:
             button
               class=Cell
@@ -137,7 +138,7 @@ component Toolbar:
             text hint(kind.label, kind.key) id="kind-tip" role="tooltip" popover="hint"
         if rows < 4:
           Divider()
-        row role="group" aria-label="Colour" gap=gap():
+        row role="radiogroup" aria-label="Colour" gap=gap():
           for swatch in swatches() key=swatch.color:
             button
               class=Cell
@@ -160,7 +161,7 @@ component Toolbar:
       if rows == 1:
         Divider()
       row gap=gap() align-items="center" flex-direction=(rows == 4 ? "column" : "row"):
-        row role="group" aria-label="Weight" gap=gap():
+        row role="radiogroup" aria-label="Weight" gap=gap():
           for weight in weights() key=weight.size:
             button
               class=Cell

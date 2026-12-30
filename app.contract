@@ -5,7 +5,7 @@ use saveScreenshot from "local/screenshots"
 use discardPicture from "local/picture"
 use writeImage from "@exact/clipboard"
 use shortcutError, screenshotName from "./host.contract"
-use mag, clamp, resizeEdge, snap, hit, Zone, clockwiseHandles from "./selection.contract"
+use mag, clamp, resizeEdge, snap, hit, Zone, resizeCursor, clockwiseHandles from "./selection.contract"
 use Toolbar, Tool, mover, red, medium, barRows, barHeight, cellRadius from "./toolbar.contract"
 
 type Viewport = {
@@ -100,6 +100,8 @@ component Koma:
   state resizeEdgeX = 0
   state resizeEdgeY = 0
   state resizeFrom = DOMRect(x=0, y=0, width=0, height=0)
+  state hoverX = 0
+  state hoverY = 0
 
   state tool: Tool = mover().name
   state color = red().color
@@ -129,6 +131,9 @@ component Koma:
   derive exporting = leaving != "nowhere" && !deliveryFailed
   derive shown = chosen || drag == "select"
   derive marked = placed.length > 0
+  derive hover = hit(hoverX, hoverY, x, y, w, h)
+  derive aim = press(hover.zone, chosen, tool, marked, writing)
+  derive cursor = match aim { case "nothing" => "default", case "select" => "crosshair", case "resize" => resizeCursor(hover.edgeX, hover.edgeY), case "move" => "move", case "write" => "text", case "draw" => "crosshair" }
   derive drawn = marks.concat(draft)
   derive images = `[${snapshot.displays.map(s => displayRow(s, snapshot.left, snapshot.top)).join(",")}]`
   derive strokes = `[${drawn.map(m => markRow(m)).join(",")}]`
@@ -261,6 +266,9 @@ component Koma:
   action track(released: bool, e: PointerEvent):
     let px = snap(e.offsetX, scale)
     let py = snap(e.offsetY, scale)
+    if chosen || (released && drag == "select"):
+      hoverX = px
+      hoverY = py
     match drag:
       case "idle"
       "select":
@@ -445,6 +453,7 @@ component Koma:
 
         box id="stage"
           testId="stage"
+          cursor=cursor
           tabindex=-1
           position="absolute"
           inset=0

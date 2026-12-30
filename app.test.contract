@@ -19,8 +19,10 @@ test "a drag too small to be meant selects nothing":
 test "selection and resize use the size at release":
   clock +1
   clock data
+  expect state cursor == "crosshair"
   tap "stage" drag 2 2 from 50 60 release 250 160
   expect state chosen == true
+  expect state cursor == "nwse-resize"
   tap "stage" drag -50 -10 from 250 160 release 52 62
   expect state w == 200
   expect state h == 100
@@ -48,9 +50,23 @@ test "a corner resizes both sides, an edge one, past the opposite edge it flips,
   tap "stage" drag 0 30 from 175 200
   expect state w == 250
   expect state h == 170
+  expect state cursor == "ns-resize"
   tap "stage" drag -300 0 from 300 145
   expect state x == 0
   expect state w == 50
+  expect state cursor == "ew-resize"
+
+test "the cursor follows the tool under a stationary pointer":
+  clock +1
+  clock data
+  tap "stage" drag -200 100 from 250 60
+  expect state cursor == "nesw-resize"
+  tap "stage" drag 0 0 from 150 110
+  expect state cursor == "move"
+  tap "Text"
+  expect state cursor == "text"
+  tap "Pen"
+  expect state cursor == "crosshair"
 
 test "an off-center grip keeps its offset on a click, a vertical slide and a corner flip":
   clock +1
@@ -327,6 +343,7 @@ test "while typing, a press only puts the text down":
   tap "stage" drag 0 0 from 100 100
   type "words" "Hi"
   expect focused "words"
+  expect state cursor == "default"
   tap "stage" drag 50 40 from 250 160
   expect state marks.0.text == "Hi"
   expect state w == 200
