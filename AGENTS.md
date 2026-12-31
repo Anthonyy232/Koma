@@ -4,6 +4,7 @@ A screenshot tool for Windows, written in Exact contract files with Rust for the
 
 `scripts\setup.ps1` checks out the Exact 3 commit in `exact3.commit`. `scripts\check.ps1` runs the Windows compatibility check, hostless journeys and Rust checks. `scripts\build.ps1` builds and verifies `dist-windows\Koma.exe` with the version from `app.json`.
 
+- Run `prek run --all-files` to check tracked files and run Ruff. Run `cargo fmt` in the root and in `tools/peek`. For app and test contracts, load `. ./scripts/native.ps1` and run `Invoke-Exact fmt <file>`. Module declarations use a separate grammar.
 - CI runs `ruby .github/check-workflows.rb` to check job timeouts and action pins.
 - Pushing, amending and force-pushing are allowed. Ask before publishing a release or submitting to a store.
 - The README is for users: update it only for a feature big enough that they would care.

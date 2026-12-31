@@ -8,6 +8,9 @@ Push-Location $root
 try {
     & $PSScriptRoot\lint.ps1
     $env:RUSTUP_TOOLCHAIN = Get-ExactToolchain
+    foreach ($file in Invoke-Native git ls-files '*.contract' ':(exclude)**/module.contract') {
+        Invoke-Exact fmt $file --check
+    }
     Invoke-Exact check windows --release
     Invoke-Exact test --target windows
     Invoke-Native bun scripts/benchmark.mjs --check
