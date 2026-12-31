@@ -897,17 +897,42 @@ test "a failed startup cleanup warns the user and retries when the capture ends"
   clock settle
   expect sent discardPicture times == 2
 
-test "an edited picture never sends the untouched desktop to the clipboard":
+test "copy keeps the edited picture until the clipboard receives it":
   clock +1
   clock data
   tap "stage" drag 1440 900 from 0 0
   tap "Pixelate"
   tap "stage" drag 200 100 from 50 60
   tap "Copy"
-  expect state rendered == true
   prefer visibility-state hidden
   clock +1
   expect tree has "ink"
   expect sent discardPicture times == 1
   expect sent writeImage times == 0
   expect sent releaseScreens times == 0
+  defer call "writeImage"
+  answer capture "ink" "app:/data/picture.png" clip 0 0 1440 900 with 1440x900
+  expect sent writeImage.0.source == "app:/data/picture.png"
+  expect sent discardPicture times == 1
+  release call "writeImage"
+  clock settle
+  expect sent discardPicture times == 2
+  expect sent releaseScreens times == 1
+  expect tree missing "ink"
+
+test "a failed crop can be saved again without recapturing the screen":
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Save"
+  fail capture "ink" "app:/data/picture.png" clip 50 60 200 100 with "UnknownError" "Disk full"
+  clock settle
+  expect text "failure" == "Couldn’t save the picture."
+  expect sent saveScreenshot times == 0
+  expect sent releaseScreens times == 0
+  tap "Save"
+  answer capture "ink" "app:/data/picture.png" clip 50 60 200 100 with 200x100
+  clock settle
+  expect sent saveScreenshot.0.path == "app:/data/picture.png"
+  expect sent captureScreens times == 1
+  expect tree missing "stage"

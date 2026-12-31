@@ -1,0 +1,10 @@
+test "Enter leaves the lettering where it was typed" on windows:
+  tap "stage" drag 360 220 from 40 40 mouse
+  tap "Text"
+  tap "stage" drag 0 0 from 100 100 mouse
+  type "words" "Ink"
+  expect focused "words"
+  remember screenshot "stage" at 100 98 size 26 28 as lettering
+  type "words" key "Enter"
+  expect enabled "Undo"
+  expect screenshot "stage" at 100 98 size 26 28 matches lettering
