@@ -1,248 +1,287 @@
 use crate::{
-    ink::{self, Screen},
-    modules::clipboard,
-    shapes::{ContractValue, Mark, ScreenCapture},
+    ink,
+    shapes::{Mark, Point},
 };
-use exact_data::storage::{self, StorageRoots};
-use exact_runner::{
-    canvas_capture::captured_image,
-    exact_canvas::{Context2d, DrawError, Frame},
-    Answer, DataError, DataSource, Outcome, Request, Store, Value,
+use exact_gpu_surface::{
+    device::{ByteRange, Rect, Size, atlas_texture},
+    *,
 };
-use serde_json::json;
-use std::path::PathBuf;
+use percent_encoding::percent_decode_str;
+use serde::Deserialize;
+use std::io::Read;
+use tiny_skia::{IntRect, Pixmap, PixmapPaint, Transform};
+
+#[derive(Deserialize)]
+struct Display {
+    x: i32,
+    y: i32,
+    image: String,
+}
+
+struct Picture {
+    previous: Option<IntRect>,
+    ink: ink::Ink,
+    texture: Handle<Texture>,
+    group: Handle<BindGroup>,
+}
 
 #[derive(Default)]
-pub struct Koma {
-    screen: Option<Screen>,
-    roots: Option<StorageRoots>,
+pub struct Editor {
+    desktop: Option<Pixmap>,
+    displays: String,
+    area: Option<IntRect>,
+    marks: Vec<Mark>,
+    picture: Option<Picture>,
+    scale: f64,
 }
 
-impl Koma {
-    fn screen(&mut self, stills: &[ScreenCapture], scale: f64) -> Result<&Screen, DrawError> {
-        self.screen.take_if(|screen| !screen.matches(stills, scale));
-        match &mut self.screen {
-            Some(screen) => Ok(screen),
-            slot => {
-                let roots = self.roots.as_ref().ok_or("storage is not configured")?;
-                let screen = Screen::read(stills, roots, scale)
-                    .map_err(|error| DrawError::Message(error.to_string()))?;
-                Ok(slot.insert(screen))
-            }
-        }
+fn parse<T: serde::de::DeserializeOwned>(value: &str) -> Result<T, Refusal> {
+    serde_json::from_str(value).map_err(|e| Refusal(e.to_string()))
+}
+
+fn desktop(cx: &Cx, args: &Args) -> Result<Pixmap, Refusal> {
+    let width = args.number("pixelWidth")? as u32;
+    let height = args.number("pixelHeight")? as u32;
+    let mut image = Pixmap::new(width, height).ok_or("Invalid desktop dimensions")?;
+    let displays: Vec<Display> = parse(args.string("displays")?)?;
+    if displays.is_empty() {
+        return Err("No captured display".into());
+    }
+    for display in displays {
+        let mut png = Vec::new();
+        cx.open_granted_file(&display.image)?
+            .read_to_end(&mut png)
+            .map_err(|e| e.to_string())?;
+        let still = Pixmap::decode_png(&png).map_err(|e| e.to_string())?;
+        image.draw_pixmap(
+            display.x,
+            display.y,
+            still.as_ref(),
+            &PixmapPaint::default(),
+            Transform::identity(),
+            None,
+        );
+    }
+    Ok(image)
+}
+
+impl Picture {
+    fn new(gpu: &mut Gpu<'_>, source: &Pixmap) -> Result<Self, Refusal> {
+        let size = Size {
+            width: source.width(),
+            height: source.height(),
+        };
+        let texture = gpu.handle();
+        let view = gpu.handle();
+        let group = gpu.handle();
+        let layout = gpu.layout(0)?;
+        let binding = Binding {
+            binding: 0,
+            resource: BindingResource::Texture(view),
+        };
+        gpu.frame().commands.extend([
+            Command::CreateTexture(texture, atlas_texture(size)),
+            Command::CreateTextureView(view, texture),
+            Command::CreateBindGroup(group, layout, vec![binding]),
+        ]);
+        let picture = Self {
+            previous: None,
+            ink: ink::Ink::default(),
+            texture,
+            group,
+        };
+        picture.upload(gpu.frame(), source, 0, 0);
+        Ok(picture)
+    }
+
+    fn upload(&self, frame: &mut Frame, pixels: &Pixmap, x: u32, y: u32) {
+        let width = pixels.width();
+        let height = pixels.height();
+        let region = Rect {
+            x,
+            y,
+            width,
+            height,
+        };
+        let bytes = ByteRange {
+            offset: frame.bytes.len() as u32,
+            length: pixels.data().len() as u32,
+        };
+        frame.bytes.extend_from_slice(pixels.data());
+        frame.commands.push(Command::WriteTexture(
+            self.texture,
+            region,
+            bytes,
+            width * 4,
+            0,
+        ));
     }
 }
 
-fn text(value: &Value) -> Result<&str, DataError> {
-    value
-        .as_str()
-        .ok_or_else(|| DataError::BadArguments(format!("{value:?} is not text")))
-}
+impl Surface for Editor {
+    const ARGS: &'static [Arg] = &[
+        Arg::number("pixelWidth"),
+        Arg::number("pixelHeight"),
+        Arg::number("ratio"),
+        Arg::number("x"),
+        Arg::number("y"),
+        Arg::number("width"),
+        Arg::number("height"),
+        Arg::string("displays"),
+        Arg::string("strokes"),
+    ];
+    const PIPELINES: &'static [Pipeline] = &[Pipeline {
+        wgsl: wgsl!("desktop.wgsl"),
+        vertex: "corner",
+        fragment: "pixel",
+        instance: &[],
+        bindings: &[BindingLayout {
+            binding: 0,
+            visibility: Stages::Fragment,
+            kind: BindingKind::Texture,
+        }],
+        topology: Topology::TriangleStrip,
+        blend: Blend::Replace,
+    }];
 
-impl DataSource for Koma {
-    fn grants(&self) -> &str {
-        "device.global-shortcuts
-device.login-item
-device.screen-recording capture.purpose
-device.window-management
-fs.read app:/tmp
-fs.write app:/tmp
-fs.write screenshots:/"
+    fn new(_: &mut Cx) -> Result<Self, Refusal> {
+        Ok(Self::default())
     }
 
-    fn canvas_surfaces(&self) -> Vec<(String, usize)> {
-        vec![("screen".into(), 1), ("ink".into(), 5)]
-    }
-
-    fn draw_2d(
-        &mut self,
-        surface: &str,
-        args: &[Value],
-        ctx: &Context2d,
-        frame: &Frame,
-    ) -> Result<bool, DrawError> {
-        let bad = || DrawError::Message(format!("`{surface}` cannot be drawn with {args:?}"));
-        // The canvas keeps what earlier draws left.
-        ctx.clear_rect(0.0, 0.0, frame.width, frame.height);
-        match (surface, args) {
-            ("screen", [stills]) => {
-                let stills = Vec::<ScreenCapture>::from_value(stills).ok_or_else(bad)?;
-                ink::desktop(ctx, &stills, 0.0, 0.0)?;
-            }
-            ("ink", [marks, left, top, stills, scale]) => {
-                let (Some(marks), Some(left), Some(top), Some(stills), Some(scale)) = (
-                    Vec::<Mark>::from_value(marks),
-                    left.as_number(),
-                    top.as_number(),
-                    Vec::<ScreenCapture>::from_value(stills),
-                    scale.as_number(),
-                ) else {
-                    return Err(bad());
-                };
-                ink::desktop(ctx, &stills, left, top)?;
-                ctx.save();
-                let result = ink::paint(ctx, &marks, left, top, frame.scale, |mark| {
-                    ink::pixelate(ctx, mark, self.screen(&stills, scale)?);
-                    Ok(())
-                });
-                ctx.restore();
-                result?;
-            }
-            _ => return Err(bad()),
-        }
-        Ok(false)
-    }
-
-    fn query(&mut self, source: &str, _: &[Value]) -> Result<Value, DataError> {
-        Err(DataError::UnknownSource(source.into()))
-    }
-
-    fn configure_storage(
-        &mut self,
-        data: PathBuf,
-        cache: PathBuf,
-        temporary: PathBuf,
-    ) -> Result<(), DataError> {
-        self.screen = None;
-        self.roots = Some(StorageRoots::new(data, cache, temporary));
+    fn device(&mut self, _: &mut Gpu<'_>) -> Result<(), Refusal> {
+        self.picture = None;
         Ok(())
     }
 
-    fn answer(&mut self, _: &mut Store, source: &str, args: &[Value]) -> Result<Answer, DataError> {
-        match (source, args) {
-            ("picture", [surface, path]) => Ok(Answer::Later(Request::capture_canvas(
-                text(surface)?,
-                text(path)?,
-            ))),
-            ("copy", [path]) => {
-                let item = clipboard::ClipboardItem {
-                    image_png: Some(text(path)?.into()),
-                    ..Default::default()
-                };
-                let write = clipboard::WriteExactOptions {
-                    data: vec![item],
-                    ..Default::default()
-                };
-                Ok(Answer::Later(clipboard::write(&write)?))
-            }
-            ("save", [path, destination]) => {
-                let copy = json!({"path": text(path)?, "destination": text(destination)?});
-                Ok(Answer::Later(storage::request("fs.copyFile", copy)))
-            }
-            ("forget", [folder]) => {
-                self.screen = None;
-                Ok(Answer::Later(storage::request(
-                    "fs.rm",
-                    json!({"path": text(folder)?}),
-                )))
-            }
-            _ => Err(DataError::UnknownSource(source.into())),
+    fn args(&mut self, args: &Args, cx: &mut Cx) -> Result<(), Refusal> {
+        let displays = args.string("displays")?;
+        if displays != self.displays {
+            self.desktop = Some(desktop(cx, args)?);
+            displays.clone_into(&mut self.displays);
+            self.picture = None;
         }
+        self.scale = args.number("ratio")?;
+        let px = |name| args.number(name).map(|v| (v * self.scale).round());
+        self.area = IntRect::from_xywh(
+            px("x")? as i32,
+            px("y")? as i32,
+            px("width")? as u32,
+            px("height")? as u32,
+        );
+        self.marks = parse(args.string("strokes")?)?;
+        for mark in &mut self.marks {
+            mark.text = percent_decode_str(&mark.text)
+                .decode_utf8()
+                .map_err(|e| e.to_string())?
+                .into_owned();
+        }
+        Ok(())
     }
 
-    fn parse(
-        &mut self,
-        _: &mut Store,
-        source: &str,
-        _: &[Value],
-        outcome: Outcome,
-    ) -> Result<Answer, DataError> {
-        match source {
-            "picture" => {
-                captured_image(&outcome).map_err(DataError::Unavailable)?;
-            }
-            "copy" => clipboard::write_reply(&outcome)?,
-            _ => {
-                storage::response(outcome).map_err(DataError::Unavailable)?;
-            }
+    fn draw(&mut self, view: &View, gpu: &mut Gpu<'_>) -> Result<Next, Refusal> {
+        let source = self.desktop.as_ref().ok_or("No screenshot")?;
+        let [width, height] = view.size;
+        if width.abs_diff(source.width()) > 1 || height.abs_diff(source.height()) > 1 {
+            return Err("Display layout changed. Take a new screenshot.".into());
         }
-        Ok(Answer::Now(Value::Bool(true)))
+        let picture = match &mut self.picture {
+            Some(picture) => picture,
+            None => self.picture.insert(Picture::new(gpu, source)?),
+        };
+        let area = self.area.filter(|_| !self.marks.is_empty());
+        if let Some(old) = picture.previous.filter(|old| Some(*old) != area) {
+            picture.ink = ink::Ink::default();
+            let original = source.clone_rect(old).ok_or("Invalid previous selection")?;
+            picture.upload(gpu.frame(), &original, old.x() as u32, old.y() as u32);
+        }
+        if let Some(area) = area {
+            let mut crop = source.clone_rect(area).ok_or("Invalid selection")?;
+            let origin = Point {
+                x: area.x() as f64 / self.scale,
+                y: area.y() as f64 / self.scale,
+            };
+            picture
+                .ink
+                .paint(&mut crop, &self.marks, &origin, self.scale)?;
+            picture.upload(gpu.frame(), &crop, area.x() as u32, area.y() as u32);
+        }
+        picture.previous = area;
+        gpu.pass([0.; 4], |pass| {
+            pass.pipeline(0);
+            pass.bind(picture.group);
+            pass.draw(4, 1);
+        })?;
+        Ok(Next::Rest)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shapes::DOMRect;
-    use exact_runner::exact_canvas::list::{self, Op};
-    use std::{fs, path::Path};
+    use std::time::Duration;
 
-    fn black(scratch: &Path) -> ScreenCapture {
-        fs::create_dir_all(scratch).unwrap();
-        let mut encoder =
-            png::Encoder::new(fs::File::create(scratch.join("black.png")).unwrap(), 12, 12);
-        encoder.set_color(png::ColorType::Rgba);
-        encoder.set_depth(png::BitDepth::Eight);
-        let mut writer = encoder.write_header().unwrap();
-        writer.write_image_data(&[0; 12 * 12 * 4]).unwrap();
-        writer.finish().unwrap();
-        let mut black = ScreenCapture {
-            path: "app:/tmp/black.png".into(),
-            width: 12.0,
-            height: 12.0,
-            ..Default::default()
-        };
-        black.screen.client_rect = Some(DOMRect {
-            width: 12.0,
-            height: 12.0,
-            ..Default::default()
+    fn args(strokes: &str) -> Args {
+        Args::default()
+            .with_number("pixelWidth", 32.)
+            .with_number("pixelHeight", 16.)
+            .with_number("ratio", 2.)
+            .with_number("x", 9.)
+            .with_number("y", 1.)
+            .with_number("width", 6.)
+            .with_number("height", 6.)
+            .with_string("displays", r#"[[0,0,"left"],[16,0,"right"]]"#)
+            .with_string("strokes", strokes)
+    }
+
+    #[test]
+    fn fail_when_the_capture_cannot_be_read() {
+        let mut stage = Stage::<Editor>::new().unwrap();
+        stage.resize([32, 16], 2.);
+        assert!(stage.args(&args("[]")).is_err());
+    }
+
+    #[test]
+    fn editing_the_second_display_and_undoing_after_device_loss_restores_its_pixels() {
+        let mut stage = Stage::<Editor>::new().unwrap();
+        stage.resize([32, 16], 2.);
+        stage.set_file_opener(|name| {
+            assert!(matches!(name, "left" | "right"));
+            std::fs::File::open("assets/icon-16.png").map_err(|e| e.to_string().into())
         });
-        black
-    }
-
-    #[test]
-    fn pixelation_rejects_a_png_that_does_not_fit_its_capture() {
-        let scratch = std::env::temp_dir().join(format!("koma-size-{}", std::process::id()));
-        let mut still = black(&scratch);
-        still.height = 6.0;
-        let roots = StorageRoots::new("", "", &scratch);
-        assert!(Screen::read(&[still], &roots, 1.0).is_err());
-        fs::remove_file(scratch.join("black.png")).unwrap();
-        fs::remove_dir(scratch).unwrap();
-    }
-
-    #[test]
-    fn pixelation_reads_a_capture_once_and_never_shows_an_earlier_one() {
-        let scratch = std::env::temp_dir().join(format!("koma-{}", std::process::id()));
-        let stills = [black(&scratch)];
-        let mut koma = Koma::default();
-        assert!(koma.screen(&stills, 1.0).is_err());
-        koma.configure_storage("".into(), "".into(), scratch.clone())
+        let next = Duration::from_millis(17);
+        stage
+            .args(&args(r##"[["line","#ff0000",2,0,9,4,15,4,[],""]]"##))
             .unwrap();
-        let path = scratch.join("black.png");
-        let mut moved = stills.clone();
-        moved[0].screen.client_rect.as_mut().unwrap().x = 12.0;
-        let mut other = stills.clone();
-        other[0].path = "app:/tmp/other.png".into();
-        for (changed, scale) in [(&stills, 2.0), (&moved, 1.0), (&other, 1.0)] {
-            black(&scratch);
-            koma.screen(&stills, 1.0).unwrap();
-            fs::remove_file(&path).unwrap();
-            assert!(koma.screen(&stills, 1.0).is_ok());
-            assert!(koma.screen(changed, scale).is_err());
-            assert!(koma.screen(&stills, 1.0).is_err());
-        }
-        fs::remove_dir(&scratch).unwrap();
-    }
-
-    #[test]
-    fn the_desktop_canvas_is_cleared_where_no_still_lands() {
-        let ctx = Context2d::new();
-        let frame = Frame {
-            width: 300.0,
-            height: 200.0,
-            ..Default::default()
+        stage.run(next).unwrap();
+        stage.lose();
+        stage.run(next).unwrap();
+        let center = |frame: &Frame| {
+            frame
+                .commands
+                .iter()
+                .rev()
+                .find_map(|command| {
+                    let Command::WriteTexture(_, region, bytes, stride, _) = command else {
+                        return None;
+                    };
+                    let x = 24_u32.checked_sub(region.x)?;
+                    let y = 8_u32.checked_sub(region.y)?;
+                    if x >= region.width || y >= region.height {
+                        return None;
+                    }
+                    let offset = (bytes.offset + y * stride + x * 4) as usize;
+                    Some(frame.bytes[offset..offset + 4].to_vec())
+                })
+                .unwrap()
         };
-        let stills = Vec::<ScreenCapture>::new().to_value();
-        Koma::default()
-            .draw_2d("screen", &[stills], &ctx, &frame)
-            .unwrap();
-        let lists = ctx.take_lists();
-        let first = list::records(&lists[0]).unwrap()[0];
-        assert_eq!(first.op, Op::ClearRect);
+        assert_eq!(center(stage.frames().last().unwrap()), [255, 0, 0, 255]);
+        stage.args(&args("[]")).unwrap();
+        stage.run(next).unwrap();
+        let icon = Pixmap::load_png("assets/icon-16.png").unwrap();
+        let pixel = icon.pixel(8, 8).unwrap();
         assert_eq!(
-            first.operands().collect::<Vec<_>>(),
-            [0.0, 0.0, 300.0, 200.0]
+            center(stage.frames().last().unwrap()),
+            [pixel.red(), pixel.green(), pixel.blue(), pixel.alpha()]
         );
     }
 }

@@ -1,70 +1,67 @@
-use globalShortcut, globalshortcut, GlobalShortcut from "@exact/global-shortcuts"
-use loginItemStatus, registerLoginItem, unregisterLoginItem, LoginItemStatus from "@exact/login-item"
-use getPointerPosition, PointerPosition, getScreenDetails, ScreenDetails from "@exact/window-management"
-use captureScreens, ScreenCaptures, ScreenCapture from "@exact/screen-capture"
-use hostOf, named from "./host.contract"
-use mag, clamp, snap, hit, Zone, resizeCursor, clockwiseHandles from "./selection.contract"
-use Toolbar, Tool, Kind, mover, red, medium, barHeight, cellRadius from "./toolbar.contract"
+use GlobalShortcut, globalShortcut from "local/global-shortcuts"
+use LoginItem, loginItem, setLoginItem from "@exact/login-item"
+use Snapshot, Still, captureScreens, releaseScreens from "local/screen-capture"
+use saveScreenshot from "local/screenshots"
+use discardPicture from "local/picture"
+use writeImage from "@exact/clipboard"
+use shortcutError, screenshotName from "./host.contract"
+use mag, clamp, resizeEdge, snap, hit, Zone, resizeCursor, clockwiseHandles from "./selection.contract"
+use Toolbar, Tool, mover, red, medium, barRows, barHeight, cellRadius from "./toolbar.contract"
 
-shape Viewport
-  width: number
-  height: number
+type Viewport = {
+  width: number,
+  height: number,
+}
 
-shape Time
-  epochAtZero: number
+type Time = {
+  epochAtZero: number,
   // Minutes east of UTC.
-  utcOffset: number
+  utcOffset: number,
+}
 
-shape Page
-  visibilityState: string
-  // True while the window is put away.
-  persisted: bool
-  restores: number
-  platform: string
+type Page = {
+  visibilityState: string,
+  persisted: bool,
+  restores: number,
+}
 
-shape Point
-  x: number
-  y: number
 
-shape Mark
-  tool: Tool
-  color: string
-  strokeWidth: number
-  fontSize: number
-  x0: number
-  y0: number
-  x1: number
-  y1: number
-  path: Point[]
-  text: string
+type Mark = {
+  tool: Tool,
+  color: string,
+  strokeWidth: number,
+  fontSize: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  path: string,
+  text: string,
+}
 
-fn stillScale(still: ScreenCapture): number = match still.screen.clientRect { case some(rect) => still.width / rect.width, case none => still.screen.devicePixelRatio }
-fn layout(left: number, top: number, width: number, height: number, ratio: number): string = `${left},${top} ${width}x${height} @${ratio}`
-fn textSize(size: number): number = size * 4 + 8
-fn textLine(): number = 1.3
-fn barMargin(): number = 8
-fn barGap(): number = 12
-fn barRise(): number = 64
-fn labelRise(): number = 26
-fn labelInset(): number = 8
-fn folder(): string = "app:/tmp/freeze"
-fn picturePath(): string = `${folder()}/picture.png`
-enum Press
-  "nothing"
-  "select"
-  "resize"
-  "move"
-  "write"
-  "draw"
+fn displayRect(s: Still, left: number, top: number, scale: number) -> DOMRect = DOMRect(x=(s.left - left) / scale, y=(s.top - top) / scale, width=s.width / scale, height=s.height / scale)
+fn contains(r: DOMRect, x: number, y: number) -> bool = x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height
+fn displayRow(s: Still, left: number, top: number) -> string = `[${s.left - left},${s.top - top},"${s.image}"]`
+fn pointRow(x: number, y: number) -> string = `[${x},${y}]`
+fn appendPoint(path: string, x: number, y: number) -> string = path == "" ? pointRow(x, y) : `${path},${pointRow(x, y)}`
+fn markRow(m: Mark) -> string = `["${m.tool}","${m.color}",${m.strokeWidth},${m.fontSize},${m.x0},${m.y0},${m.x1},${m.y1},[${m.path}],"${encodeURIComponent(m.text)}"]`
+fn textSize(size: number) -> number = size * 4 + 8
+fn textLine() -> number = 1.3
+fn barMargin() -> number = 8
+fn barGap() -> number = 12
+fn barRise() -> number = 64
+fn labelRise() -> number = 26
+fn labelInset() -> number = 8
+enum Press = "nothing" | "select" | "resize" | "move" | "write" | "draw"
 
-fn pressWithTool(tool: Kind): Press = match tool.name { case "move" => "move", case "text" => "write", else => "draw" }
-fn pressOn(at: Zone, tool: Kind, marked: bool): Press = match at { case "outside" => marked ? "nothing" : "select", case "frame" => "resize", case "inside" => pressWithTool(tool) }
-fn press(at: Zone, chosen: bool, tool: Kind, marked: bool, writing: bool): Press = writing ? "nothing" : not chosen ? "select" : pressOn(at, tool, marked)
-fn minSelection(): number = 4
-fn extend(d: Mark, px: number, py: number): Mark = px == d.x1 and py == d.y1 ? d : Mark(d, x1=px, y1=py, path=(d.tool == "pen" ? d.path.concat([Point(x=px, y=py)]) : d.path))
-fn meantMark(d: Mark): bool = d.tool == "pen" or d.tool == "line" or (d.tool == "pixelate" ? d.x1 != d.x0 and d.y1 != d.y0 : d.x1 != d.x0 or d.y1 != d.y0)
+fn pressWithTool(tool: Tool) -> Press = tool == "move" ? "move" : tool == "text" ? "write" : "draw"
+fn pressOn(at: Zone, tool: Tool, marked: bool) -> Press = at == "outside" ? (marked ? "nothing" : "select") : at == "frame" ? "resize" : pressWithTool(tool)
+fn press(at: Zone, chosen: bool, tool: Tool, marked: bool, writing: bool) -> Press = writing ? "nothing" : !chosen ? "select" : pressOn(at, tool, marked)
+fn minSelection() -> number = 4
+fn extend(d: Mark, px: number, py: number) -> Mark = px == d.x1 && py == d.y1 ? d : d with { x1: px, y1: py, path: (d.tool == "pen" ? appendPoint(d.path, px, py) : d.path) }
+fn meantMark(d: Mark) -> bool = d.tool == "pen" || d.tool == "line" || (d.tool == "pixelate" ? d.x1 != d.x0 && d.y1 != d.y0 : d.x1 != d.x0 || d.y1 != d.y0)
 
-style Label
+style Label:
   padding="2px 6px"
   background-color="hud.fill"
   color="hud.ink"
@@ -73,23 +70,24 @@ style Label
   font-variant-numeric="tabular-nums"
   white-space="nowrap"
 
-component Koma
+component Koma:
   resource viewport = exactViewport() as shape Viewport
   resource page = exactPage() as shape Page
   resource time = exactTime() as shape Time
-  resource hotkey = globalShortcut(id="capture", keys=host.capture) as shape GlobalShortcut else empty()
-  resource login = loginItemStatus() as shape LoginItemStatus else empty(state="unknown")
-  // Answered again whenever a display comes, goes, moves or changes scale.
-  resource displays = getScreenDetails() as shape ScreenDetails
-  mutation frozen as shape ScreenCaptures then open
-  mutation registered as shape LoginItemStatus refreshes login
-  mutation pointer as shape PointerPosition
-  mutation pictured as shape bool then deliver
-  mutation copied as shape bool then finish
-  mutation saved as shape bool then finish
+  resource hotkey = globalShortcut(keys="PrintScreen") as shape GlobalShortcut
+  resource login = loginItem() as shape LoginItem
+  mutation frozen as shape Snapshot then open
+  mutation registered as shape LoginItem
+  mutation copied as shape unit then finish
+  mutation saved as shape string then checkSaved
   mutation forgotten as shape bool
+  mutation discarded as shape bool
 
-  state frozenShowing = -1
+  state openedWidth = 0
+  state openedHeight = 0
+  state unavailable = false
+  state rendered = false
+  state renderFailed = false
   state chosen = false
   state x = 0
   state y = 0
@@ -101,14 +99,11 @@ component Koma
   state anchorY = 0
   state resizeEdgeX = 0
   state resizeEdgeY = 0
-  state resizeFromX = 0
-  state resizeFromY = 0
-  state resizeFromW = 0
-  state resizeFromH = 0
+  state resizeFrom = DOMRect(x=0, y=0, width=0, height=0)
   state hoverX = 0
   state hoverY = 0
 
-  state tool: Kind = mover()
+  state tool: Tool = mover().name
   state color = red().color
   state size = medium().size
   state marks: Mark[] = []
@@ -120,98 +115,123 @@ component Koma
   state words = ""
   state leaving: enum<"nowhere", "copy", "save"> = "nowhere"
 
-  derive host = hostOf(page.platform)
-  derive visible = not page.persisted and page.visibilityState == "visible"
-  derive nextShowing = page.persisted ? page.restores + 1 : page.restores
-  derive live = frozenShowing == page.restores and visible
-  derive shownWithoutCapture = visible and not live
-  derive stills = match frozen { case some(desktop) => desktop.captures, case none => [] }
-  // One scale for every still: so on Windows; a Mac's displays each have their own.
-  derive scale = match first(stills) { case some(still) => stillScale(still), case none => 1 }
-  derive frozenLayout = stills.map(s => layout(s.screen.left, s.screen.top, s.screen.width, s.screen.height, s.screen.devicePixelRatio))
-  derive nowLayout = displays.screens.map(d => layout(d.left, d.top, d.width, d.height, d.devicePixelRatio))
-  derive outdated = nowLayout.length != frozenLayout.length or frozenLayout.map(l => nowLayout.includes(l)).includes(false)
-  derive written = words == "" ? [] : [Mark(tool="text", color=color, strokeWidth=0, fontSize=textSize(size), x0=tx, y0=ty, x1=tx, y1=ty, path=[], text=words)]
-  derive placed = marks.concat(written)
+  derive visible = !page.persisted && page.visibilityState == "visible"
+  derive live = visible && frozen != none
+  derive loginFailed = visible && failed(login) && frozen == none
+  derive snapshot = frozen ?? Snapshot(left=0, top=0, width=viewport.width, height=viewport.height, pointerX=0, pointerY=0, displays=[])
+  derive scale = snapshot.width / viewport.width
+  derive outdated = openedWidth != viewport.width || openedHeight != viewport.height
+  derive fontSize = textSize(size)
+  derive fieldHeight = fontSize * textLine()
+  derive textCenter = ty + fontSize / 2
+  derive written = words == "" ? [] : [Mark(tool="text", color=color, strokeWidth=0, fontSize=fontSize, x0=tx, y0=textCenter, x1=tx, y1=textCenter, path="", text=words)]
+  derive placed = written.length == 0 ? marks : marks.concat(written)
   derive ahead = written.length > 0 ? [] : undone
-  derive deliveryFailed = failed(pictured) or failed(copied) or failed(saved)
-  derive reserved = hotkey.reason == some("reserved")
-  derive shown = chosen or drag == "select"
+  derive deliveryFailed = renderFailed || failed(copied) || failed(saved) || (!pending(saved) && saved == some("exists"))
+  derive exporting = leaving != "nowhere" && !deliveryFailed
+  derive shown = chosen || drag == "select"
   derive marked = placed.length > 0
-  derive busy = drag == "select" or drag == "move" or drag == "resize"
-  derive room = match pointer { case some(at) => at.screen.clientRect, case none => none }
-  derive roomX = match room { case some(r) => r.x, case none => 0 }
-  derive roomY = match room { case some(r) => r.y, case none => 0 }
-  derive roomW = match room { case some(r) => r.width, case none => viewport.width }
-  derive roomH = match room { case some(r) => r.height, case none => viewport.height }
-  derive barCentringSpacer = chosen ? 2 * (x + w / 2 - roomX - roomW / 2) : 0
-  derive barTop = roomY + barMargin()
-  derive barFoot = roomY + roomH - barMargin() - barHeight()
-  derive barY = not chosen ? roomY + roomH - barHeight() - barRise() : clamp(y + h + barGap() <= barFoot ? y + h + barGap() : y - barGap() - barHeight() >= barTop ? y - barGap() - barHeight() : y + h - barGap() - barHeight(), barTop, barFoot)
   derive hover = hit(hoverX, hoverY, x, y, w, h)
   derive aim = press(hover.zone, chosen, tool, marked, writing)
   derive cursor = match aim { case "nothing" => "default", case "select" => "crosshair", case "resize" => resizeCursor(hover.edgeX, hover.edgeY), case "move" => "move", case "write" => "text", case "draw" => "crosshair" }
-  derive labelAbove = y - labelRise() >= roomY + 4 and barY > y
+  derive drawn = marks.concat(draft)
+  derive images = `[${snapshot.displays.map(s => displayRow(s, snapshot.left, snapshot.top)).join(",")}]`
+  derive strokes = `[${drawn.map(m => markRow(m)).join(",")}]`
+  derive busy = drag == "select" || drag == "move" || drag == "resize"
+  derive settledSelection = chosen && !busy
+  derive desktop = DOMRect(x=0, y=0, width=viewport.width, height=viewport.height)
+  derive selection = DOMRect(x=x, y=y, width=w, height=h)
+  derive monitorX = (snapshot.pointerX - snapshot.left) / scale
+  derive monitorY = (snapshot.pointerY - snapshot.top) / scale
+  derive monitors = snapshot.displays.map(s => displayRect(s, snapshot.left, snapshot.top, scale))
+  derive room = first(monitors.filter(r => contains(r, monitorX, monitorY)))
+  derive display = match room { case some(r) => r, case none => desktop }
+  derive barSpace = display.width - barMargin() * 2
+  derive rows = barRows(barSpace)
+  derive toolbarHeight = barHeight(rows)
+  derive barCentringSpacer = settledSelection ? 2 * (x + w / 2 - display.x - display.width / 2) : 0
+  derive barTop = display.y + barMargin()
+  derive barFoot = display.y + display.height - barMargin() - toolbarHeight
+  derive barBelow = y + h + barGap()
+  derive barAbove = y - barGap() - toolbarHeight
+  derive barY = !settledSelection ? display.y + display.height - toolbarHeight - barRise() : clamp(barBelow <= barFoot ? barBelow : barAbove >= barTop ? barAbove : y + h - barGap() - toolbarHeight, barTop, barFoot)
+  derive labelAbove = y - labelRise() >= display.y + 4 && barY > y
 
-  action heard
-    if not live
+  task follow key=hotkey.presses:
+    change(heard)
+  action heard:
+    if hotkey.presses > 0 && !live:
       begin()
-  action begin
-    send frozen = captureScreens(directory=folder())
-  action open
+  action begin:
+    if !exporting && !pending(frozen) && !pending(forgotten):
+      send frozen = captureScreens()
+  action open:
     chosen = false
     x = 0
     y = 0
     w = 0
     h = 0
     drag = "idle"
-    marks = []
-    undone = []
-    draft = []
-    writing = false
-    words = ""
+    clearMarks()
     leaving = "nowhere"
-    send pointer = getPointerPosition()
-    frozenShowing = nextShowing
-    focus()
-  task arrive when shownWithoutCapture
-    after(1, begin)
+    openedWidth = viewport.width
+    openedHeight = viewport.height
+    unavailable = false
+    if !visible:
+      focus()
 
-  task lost when failed(frozen)
+  task arrive when visible && current(login) && (!login.launchedAtLogin || page.restores > 0) key=page.restores:
+    after(1, start)
+  action start:
+    if frozen == none:
+      begin()
+  task lost when failed(frozen):
     after(1, giveUp)
-  action giveUp
+  action giveUp:
     frozen = none
-    if shownWithoutCapture
+    if visible:
       hideWindow()
 
-  task outlived when live and current(displays) and outdated key=frozenShowing
-    change(finish)
+  task outlived when live && outdated && !exporting key=page.restores:
+    after(1, finish)
+  task sweep mount:
+    after(1, discard)
+  task abandoned when deliveryFailed && leaving != "nowhere" key=leaving:
+    change(cleanupPicture)
+  action cleanupPicture:
+    if rendered || failed(discarded):
+      discard()
+  action discard:
+    send discarded = discardPicture()
+    rendered = false
+  action clearMarks:
+    put([], [])
+    draft = []
+  action finish:
+    hideWindow()
+    if frozen != none:
+      clearMarks()
+      leaving = "nowhere"
+      frozen = none
+      send forgotten = releaseScreens()
+      cleanupPicture()
 
-  task forgetWhenPutAway when page.persisted key=page.restores
-    change(forget)
-  action forget
-    send forgotten = forget(folder())
+  action startAtLogin(start: bool):
+    send registered = setLoginItem(enabled=start)
 
-  action startAtLogin(start: bool)
-    if start
-      send registered = registerLoginItem(hidden=true)
-    else
-      send registered = unregisterLoginItem()
-
-  // Touch and pen contacts are 0 too.
-  action down(e: PointerEvent)
-    if e.button == 0
+  action down(e: PointerEvent):
+    if e.button == 0 && !exporting:
       pressed(e)
-  action pressed(e: PointerEvent)
+  action pressed(e: PointerEvent):
     let px = snap(e.offsetX, scale)
     let py = snap(e.offsetY, scale)
     let target = hit(px, py, x, y, w, h)
     let does = press(target.zone, chosen, tool, marked, writing)
-    if writing
+    if writing:
       write()
-    match does
+    match does:
       case "nothing"
-      case "select"
+      "select":
         drag = "select"
         chosen = false
         undone = []
@@ -221,171 +241,306 @@ component Koma
         y = py
         w = 0
         h = 0
-      case "resize"
+      "resize":
         drag = "resize"
+        anchorX = px
+        anchorY = py
         resizeEdgeX = target.edgeX
         resizeEdgeY = target.edgeY
-        resizeFromX = x
-        resizeFromY = y
-        resizeFromW = w
-        resizeFromH = h
-      case "move"
+        resizeFrom = selection
+      "move":
         drag = "move"
         anchorX = px - x
         anchorY = py - y
-      case "write"
+      "write":
         writing = true
         tx = px
         ty = py
         words = ""
-      case "draw"
+      "draw":
         drag = "draw"
-        draft = [Mark(tool=tool.name, color=color, strokeWidth=size, fontSize=0, x0=px, y0=py, x1=px, y1=py, path=[], text="")]
+        anchorX = px
+        anchorY = py
+        draft = [Mark(tool=tool, color=color, strokeWidth=size, fontSize=0, x0=px, y0=py, x1=px, y1=py, path="", text="")]
 
-  action move(e: PointerEvent)
+  action track(released: bool, e: PointerEvent):
     let px = snap(e.offsetX, scale)
     let py = snap(e.offsetY, scale)
-    hoverX = px
-    hoverY = py
-    match drag
+    if chosen || (released && drag == "select"):
+      hoverX = px
+      hoverY = py
+    match drag:
       case "idle"
-      case "select"
-        x = min(anchorX, px)
-        y = min(anchorY, py)
-        w = mag(px - anchorX)
-        h = mag(py - anchorY)
-      case "move"
+      "select":
+        bounds(anchorX, anchorY, clamp(px, 0, viewport.width), clamp(py, 0, viewport.height), released)
+      "move":
         x = clamp(px - anchorX, 0, viewport.width - w)
         y = clamp(py - anchorY, 0, viewport.height - h)
-      case "resize"
-        let left = resizeEdgeX == -1 ? px : resizeFromX
-        let right = resizeEdgeX == 1 ? px : resizeFromX + resizeFromW
-        let top = resizeEdgeY == -1 ? py : resizeFromY
-        let bottom = resizeEdgeY == 1 ? py : resizeFromY + resizeFromH
-        x = min(left, right)
-        y = min(top, bottom)
-        w = mag(right - left)
-        h = mag(bottom - top)
-      case "draw"
-        draft = draft.map(d => extend(d, px, py))
+      "resize":
+        let dx = px - anchorX
+        let dy = py - anchorY
+        let left = resizeEdge(resizeFrom.x, resizeEdgeX == -1, dx, viewport.width)
+        let right = resizeEdge(resizeFrom.x + resizeFrom.width, resizeEdgeX == 1, dx, viewport.width)
+        let top = resizeEdge(resizeFrom.y, resizeEdgeY == -1, dy, viewport.height)
+        let bottom = resizeEdge(resizeFrom.y + resizeFrom.height, resizeEdgeY == 1, dy, viewport.height)
+        bounds(left, top, right, bottom, released)
+      "draw":
+        let stroke = draft.map(d => extend(d, px, py))
+        if released:
+          finishDrawing(stroke)
+        else:
+          draft = stroke
+    if released:
+      endDrag()
 
-  action up
-    let tooSmall = w < minSelection() or h < minSelection()
-    match drag
-      case "idle"
-      case "select"
-        if tooSmall
-          w = 0
-          h = 0
-        else
-          chosen = true
-      case "move"
-      case "resize"
-        if tooSmall
-          x = resizeFromX
-          y = resizeFromY
-          w = resizeFromW
-          h = resizeFromH
-      case "draw"
-        let meant = draft.filter(d => meantMark(d))
-        if meant.length > 0
-          marks = marks.concat(meant)
-          undone = []
-        draft = []
+  action bounds(x0: number, y0: number, x1: number, y1: number, released: bool):
+    let width = mag(x1 - x0)
+    let height = mag(y1 - y0)
+    x = min(x0, x1)
+    y = min(y0, y1)
+    w = width
+    h = height
+    if released:
+      finishBounds(width, height)
+
+  action finishBounds(width: number, height: number):
+    if width < minSelection() || height < minSelection():
+      if drag == "resize":
+        x = resizeFrom.x
+        y = resizeFrom.y
+        w = resizeFrom.width
+        h = resizeFrom.height
+      else:
+        w = 0
+        h = 0
+    else:
+      chosen = true
+
+  action finishDrawing(stroke: Mark[]):
+    let meant = stroke.filter(d => meantMark(d))
+    if meant.length > 0:
+      marks = marks.concat(meant)
+      undone = []
+    draft = []
+
+  action cancelDrag:
+    if drag == "select" || drag == "resize":
+      finishBounds(w, h)
+    if drag == "draw":
+      finishDrawing(draft)
+    endDrag()
+
+  action endDrag:
     drag = "idle"
-    send pointer = getPointerPosition()
-    if writing
+    if writing:
       focus("words")
 
-  action pickTool(kind: Kind)
+  action pickTool(value: Tool):
     write()
-    tool = kind
-  action pickColor(value: string)
+    tool = value
+  action pickColor(value: string):
     color = value
-  action pickSize(value: number)
+    if writing:
+      focus("words")
+  action pickSize(value: number):
     size = value
-  action typed(value: string)
+    if writing:
+      focus("words")
+  action typed(value: string):
     words = value
-  action put(done: Mark[], taken: Mark[])
+  action put(done: Mark[], taken: Mark[]):
     marks = done
     undone = taken
     writing = false
     words = ""
-  action write
+  action write:
     put(placed, ahead)
-  action undo
+  action undo:
     put(placed.slice(0, -1), ahead.concat(placed.slice(-1)))
-  action redo
+    focus("stage")
+  action redo:
     put(placed.concat(ahead.slice(-1)), ahead.slice(0, -1))
+    focus("stage")
 
-  action leave(how: enum<"copy", "save">)
-    if drag == "idle" and (leaving == "nowhere" or deliveryFailed)
+  action leave(how: enum<"copy", "save">):
+    if drag == "idle" && live && !exporting && !pending(discarded):
+      let area = chosen ? selection : desktop
+      let original = first(snapshot.displays.filter(s => !marked && displayRect(s, snapshot.left, snapshot.top, scale) == area))
       write()
       leaving = how
-      copied = none
+      renderFailed = false
+      match original:
+        some(still):
+          sendPicture(how, still.image)
+        none:
+          copied = none
+          saved = none
+          rendered = true
+          captureScreenshot("ink", "app:/data/picture.png", clip=area)
+  action surfaceError(reason: string):
+    unavailable = true
+  action deliver(e: FrameCapture):
+    if e.error == "":
+      sendPicture(leaving, e.path)
+    else:
+      renderFailed = true
+  action sendPicture(how: enum<"nowhere", "copy", "save">, path: string):
+    if how == "copy":
       saved = none
-      send pictured = picture(chosen ? "ink" : "screen", picturePath())
-  action deliver
-    if leaving == "copy"
-      send copied = copy(picturePath())
-    else
-      send saved = save(picturePath(), `screenshots:/${named(time.epochAtZero + performanceNow(), time.utcOffset, host)}`)
-  action cancel
-    if writing
+      send copied = writeImage(source=path)
+    elif how == "save":
+      copied = none
+      send saved = saveScreenshot(path=path, destination=`screenshots:/${screenshotName(time.epochAtZero + performanceNow(), time.utcOffset)}`)
+  action checkSaved:
+    if saved == some("saved"):
+      finish()
+  action cancel:
+    if writing:
       writing = false
       words = ""
-    else
-      hideWindow()
-  action finish
-    hideWindow()
+    elif !exporting:
+      finish()
 
-  view
-    main position="relative" width="100%" height="100%" overflow="hidden" globalshortcut=heard
-      if live
-        canvas surface=screen(stills) position="absolute" left=0 top=0 width="100%" height="100%"
-        box position="absolute" left=0 right=0 top=0 height=y background-color="shade"
-        box position="absolute" left=0 right=0 top=(y + h) bottom=0 background-color="shade"
-        box position="absolute" left=0 top=y width=x height=h background-color="shade"
-        box position="absolute" left=(x + w) right=0 top=y height=h background-color="shade"
+  view:
+    main position="relative" width="100%" height="100%" overflow="hidden":
+      if loginFailed || (live && unavailable && !exporting):
+        column position="absolute" inset=0 align-items="center" justify-content="center" gap=8 background-color="shade":
+          if loginFailed:
+            text "Koma couldn’t check Start at login. No screenshot was taken." testId="login-failure"
+              class=Label
+          else:
+            text "Koma couldn’t display the screenshot. Check that your graphics driver supports Vulkan." testId="surface-failure"
+              class=Label
+          button "Close" press=finish aria-keyshortcuts="Escape"
+      elif live || exporting:
+        canvas id="ink"
+          testId="ink"
+          surface=ink(pixelWidth=snapshot.width, pixelHeight=snapshot.height, ratio=scale,
+            x=x, y=y, width=w, height=h, displays=images, strokes=strokes)
+          capture=deliver
+          error=surfaceError
+          position="absolute"
+          left=0
+          top=0
+          width=viewport.width
+          height=viewport.height
+        Shade(area=DOMRect(x=0, y=0, width=viewport.width, height=y))
+        Shade(area=DOMRect(x=0, y=y + h, width=viewport.width, height=viewport.height - (y + h)))
+        Shade(area=DOMRect(x=0, y=y, width=x, height=h))
+        Shade(area=DOMRect(x=x + w, y=y, width=viewport.width - (x + w), height=h))
 
-        if shown
-          canvas surface=ink(marks.concat(draft), x, y, stills, scale) position="absolute" left=x top=y width=w height=h
-          box position="absolute" left=(x - 1) top=(y - 1) width=(w + 2) height=(h + 2) box-sizing="border-box"
-            border="1px solid hud.ink" box-shadow="0 0 0 1px shade"
-          text `${round(w * scale)} × ${round(h * scale)}` class=Label border-radius=cellRadius()
-            position="absolute" left=(labelAbove ? x : x + labelInset()) top=(labelAbove ? y - labelRise() : y + labelInset())
+        if shown:
+          box position="absolute"
+            left=(x - 1)
+            top=(y - 1)
+            width=(w + 2)
+            height=(h + 2)
+            box-sizing="border-box"
+            border="1px solid hud.ink"
+          text `${round(w * scale)} × ${round(h * scale)}` class=Label
+            border-radius=cellRadius()
+            position="absolute"
+            left=(labelAbove ? x : x + labelInset())
+            top=(labelAbove ? y - labelRise() : y + labelInset())
 
-        if chosen
-          for handle, i in clockwiseHandles() key=i
-            box position="absolute" left=(x + w * handle.x - 4) top=(y + h * handle.y - 4) width=8 height=8
-              border-radius=4 background-color="hud.ink" box-shadow="0 0 0 1px shade, 0 1px 3px shade"
+        if chosen:
+          for handle, i in clockwiseHandles() key=i:
+            box position="absolute"
+              left=(x + w * handle.x - 4)
+              top=(y + h * handle.y - 4)
+              width=8
+              height=8
+              border-radius=4
+              background-color="hud.ink"
 
-        box testId="stage" position="absolute" inset=0 cursor=cursor touch-action="none"
-          pointerdown=down pointermove=move pointerup=up pointercancel=up
+        box id="stage"
+          testId="stage"
+          cursor=cursor
+          tabindex=-1
+          position="absolute"
+          inset=0
+          pointerdown=down
+          pointermove=track(false)
+          pointerup=track(true)
+          pointercancel=cancelDrag
 
-        if writing
-          input id="words" testId="words" value=words input=typed submit=write aria-label="Text"
-            position="absolute" left=tx top=(ty - textSize(size) * (textLine() - 1) / 2) width=max(40, x + w - tx) height=(textSize(size) * textLine()) padding=0
-            border="none" outline="none" background-color="transparent" color=color caret-color=color
-            font-size=textSize(size) font-weight=600 line-height=textLine()
+        if writing:
+          input id="words"
+            testId="words"
+            value=words
+            input=typed
+            submit=write
+            aria-label="Text"
+            position="absolute"
+            left=tx
+            top=(textCenter - fieldHeight / 2)
+            width=max(40, x + w - tx)
+            height=fieldHeight
+            padding=0
+            border="none"
+            background-color="transparent"
+            color=color
+            font-size=fontSize
+            font-weight=600
+            line-height=textLine()
 
-        row position="absolute" left=(roomX + barMargin()) width=(roomW - barMargin() * 2) top=barY pointer-events="none"
+        row position="absolute" left=(display.x + barMargin()) width=barSpace top=barY pointer-events="none":
           box width=max(0, barCentringSpacer)
-          Toolbar(dragging=busy, tool=tool, color=color, size=size, writing=writing,
-            undoable=marked, redoable=(ahead.length > 0), redoKeys=host.redoKeys,
-            pickTool=pickTool, pickColor=pickColor, pickSize=pickSize, undo=undo, redo=redo, cancel=cancel, leave=leave)
+          Toolbar(
+            rows=rows,
+            dragging=busy,
+            tool=tool,
+            color=color,
+            size=size,
+            writing=writing,
+            undoable=marked,
+            redoable=(ahead.length > 0),
+            pickTool=pickTool,
+            pickColor=pickColor,
+            pickSize=pickSize,
+            undo=undo,
+            redo=redo,
+            cancel=cancel,
+            leave=leave
+          )
           box width=max(0, -barCentringSpacer)
 
-        column position="absolute" left=roomX width=roomW top=(roomY + 16) gap=8 align-items="center" pointer-events="none"
-          if leaving != "nowhere" and deliveryFailed
-            text (leaving == "save" ? "Couldn’t save the picture." : "Couldn’t copy the picture.") testId="failure" class=Label border-radius=cellRadius() role="status"
-          if current(hotkey) and not hotkey.registered
-            text (reserved ? host.captureKept : `Another app is using ${formatShortcut(host.capture)}.`) testId="hotkey" class=Label border-radius=cellRadius() role="status"
+        column position="absolute" left=display.x width=display.width top=(display.y + 16) gap=8 align-items="center" pointer-events="none":
+          if leaving != "nowhere" && deliveryFailed:
+            text (leaving == "save" ? "Couldn’t save the picture." : "Couldn’t copy the picture.") testId="failure"
+              class=Label
+              border-radius=cellRadius()
+              role="status"
+          if failed(discarded):
+            text "Koma couldn’t delete the temporary screenshot." testId="cleanup-failure"
+              class=Label
+              border-radius=cellRadius()
+              role="status"
+          if current(hotkey) && !hotkey.registered:
+            text shortcutError(hotkey.reason) testId="hotkey"
+              class=Label
+              border-radius=cellRadius()
+              role="status"
 
       // Exact ends this menu with Exit.
-      button id="status" -exact-menu="status" popovertarget="app"
+      button id="status" -exact-menu="status" popovertarget="app":
         text "Koma"
-      column id="app" popover="auto" role="menu" position="absolute" aria-label="Koma"
-        button role="menuitemcheckbox" aria-checked=(login.state == "enabled") press=startAtLogin(login.state != "enabled")
-          popovertarget="app" popovertargetaction="hide"
-          text host.atLogin testId="login"
+      column id="app" popover="auto" role="menu" position="absolute" aria-label="Koma":
+        button role="menuitemcheckbox"
+          aria-checked=login.enabled
+          press=startAtLogin(!login.enabled)
+          popovertarget="app"
+          popovertargetaction="hide"
+          text "Start at login" testId="login"
+
+component Shade:
+  props:
+    area: DOMRect
+  view:
+    if area.width > 0 && area.height > 0:
+      box position="absolute"
+        left=area.x
+        top=area.y
+        width=area.width
+        height=area.height
+        background-color="shade"

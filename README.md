@@ -57,7 +57,7 @@ Press PrtSc and every display freezes, so menus and tooltips stay as they were. 
 | `T` | Text: click, type, then Enter |
 | `X` | Pixelate                      |
 
-The toolbar has six colours (red, yellow, green, blue, black and white) and three weights, which also set the size of text. `Tab` moves between the tools, the colours and the weights, and the arrow keys pick within each. `Ctrl+Z` undoes the last mark, and `Ctrl+Shift+Z` or `Ctrl+Y` brings it back.
+The toolbar has six colours (red, yellow, green, blue, black and white) and three weights, which also set the size of text. `Ctrl+Z` undoes the last mark, and `Ctrl+Shift+Z` or `Ctrl+Y` brings it back.
 
 Koma colours each block from an area wider than a letter and adds fresh noise to each capture. Crop out anything that must stay private.
 
@@ -73,11 +73,15 @@ Saved pictures are PNG files named the way Windows names its own, such as `Scree
 
 ## Install
 
-Download [Koma.exe](https://github.com/Anthonyy232/Koma/releases/latest/download/Koma.exe), put it wherever you keep programs, and run it. There is nothing to install, no account, and it never touches the network. Koma needs 64-bit Windows 10 or 11.
+Download [Koma.exe](https://github.com/Anthonyy232/Koma/releases/latest/download/Koma.exe), put it wherever you keep programs, and run it. There is nothing to install, no account, and it never touches the network. Koma needs 64-bit Windows 10 or 11 and a graphics driver with Vulkan support.
 
 Koma isn't code-signed, so Windows SmartScreen may warn the first time: choose **More info**, then **Run anyway**.
 
 It lives in the notification area. Its menu there has **Start at login** and **Exit**.
+
+## Building from source
+
+On Windows, install Git, Rust with rustup, Bun 1.4.5 or later, the Visual Studio C++ build tools and SPIRV-Tools 2025.1 or later. Put `spirv-val` on PATH or set `EXACT_SPIRV_VAL` to its full path. From the repo root, run `scripts\setup.ps1` once, `scripts\check.ps1` to check the app, and `scripts\build.ps1` to create and verify `dist-windows\Koma.exe`.
 
 ### If PrtSc opens Snipping Tool instead
 
@@ -93,4 +97,4 @@ Copyright (c) 2026 Anthony La.
 
 Koma is free software, licensed under the [GNU General Public License v3.0](LICENSE) only, and comes with no warranty.
 
-Koma is built on [Exact](https://github.com/expo/exact) by Expo, which is under the MIT License; `patches/exact-overlay.patch` changes Exact's code and stays under that license.
+Koma is built on [Exact](https://github.com/expo/exact) by Expo, which is under the MIT License.

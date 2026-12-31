@@ -1,0 +1,17 @@
+test "Enter leaves the lettering where it was typed" on windows:
+  answer call "captureScreens" with { "image": "display.png" }
+  tap "stage" drag 360 220 from 40 40 mouse
+  tap "Text"
+  tap "stage" drag 0 0 from 100 100 mouse
+  expect focused "words"
+  type "words" "Ink"
+  expect focused "words"
+  remember screenshot "stage" at 102 101 size 24 21 as lettering
+  type "words" key "Enter"
+  expect enabled "Undo"
+  expect screenshot "stage" at 102 101 size 24 21 matches lettering
+  remember screenshot "stage" at 102 101 size 24 21 as committed
+  tap "Undo"
+  expect disabled "Undo"
+  tap "Redo"
+  expect screenshot "stage" at 102 101 size 24 21 matches committed

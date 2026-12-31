@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
-          version=$(jq -r .version app.json)
+          version=$(jq -r .app.version app.json)
           if [ "$TAG" != "v$version" ]; then
             echo "::error::Tag $TAG does not match app.json's version $version"
             exit 1
@@ -44,12 +44,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
-      - run: bun exact.mjs windows --release
+      - run: scripts/build.ps1
       - run: |
           gh release view $env:TAG *> $null
           if ($LASTEXITCODE) {
             $version = $env:TAG.TrimStart('v')
             $repo = "https://github.com/$env:GITHUB_REPOSITORY"
+            $previous = gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty'
+            if ($LASTEXITCODE) { throw 'Could not read previous releases' }
+            $changelog = if ($previous) {
+              "[$previous...$env:TAG]($repo/compare/$previous...$env:TAG)"
+            } else {
+              "[$env:TAG]($repo/commits/$env:TAG)"
+            }
             $notes = @"
           ![Koma $version](https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/media/releases/$env:TAG.png)
 
@@ -61,7 +68,7 @@ jobs:
 
           **Install:** download [Koma.exe]($repo/releases/download/$env:TAG/Koma.exe) and run it. Windows SmartScreen may warn about an unsigned program: choose More info, then Run anyway.
 
-          **Full changelog:** [$env:TAG]($repo/commits/$env:TAG)
+          **Full changelog:** $changelog
           "@
             gh release create $env:TAG --draft --verify-tag --title "Koma $version" --notes $notes
           }

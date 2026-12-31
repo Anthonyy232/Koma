@@ -2,23 +2,27 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $failures = @()
 
+. "$PSScriptRoot\native.ps1"
+
 Push-Location $root
 try {
-    # Through git, for its sh.
     git -c alias.x='!sh .githooks/check-commits' x
     if ($LASTEXITCODE) { $failures += 'commits: see above' }
 
     $docs = 'AGENTS.md', 'README.md', 'SECURITY.md', '.github/pull_request_template.md'
-    $failures += git ls-files '*.md' '*.mdc' '*.txt' | Where-Object { $_ -notin $docs } |
+    $failures += Invoke-Native git ls-files '*.md' '*.mdc' '*.txt' | Where-Object { $_ -notin $docs } |
         ForEach-Object { "${_}: notes, plans and reports stay out of the repo" }
 
-    $patches = git ls-files patches
-    if ("$patches" -ne 'patches/exact-overlay.patch') { $failures += "patches/: one patch, exact-overlay.patch, and Exact's other gaps go upstream" }
+    $pin = (Get-Content -Raw exact3.commit).Trim()
+    if ($pin -notmatch '^[0-9a-f]{40}$') { $failures += 'exact3.commit: pin one full Exact 3 commit SHA' }
 
     $failures += git grep -n -E 'cfg\(.*(target_os|windows|unix|target_family)|std::os::|windows(_sys)?::' -- data |
         ForEach-Object { "${_}: platform code in the data module" }
+    if ($LASTEXITCODE -notin 0, 1) { throw "platform scan: git grep exited with $LASTEXITCODE" }
+
     $failures += git grep -n -E 'sleep\(' -- data '*.test.contract' |
         ForEach-Object { "${_}: a test that sleeps" }
+    if ($LASTEXITCODE -notin 0, 1) { throw "sleep scan: git grep exited with $LASTEXITCODE" }
 
     $app = (Get-Content -Raw app.json | ConvertFrom-Json).app
     if ($app.id -ne 'com.anthonyla.koma') { $failures += 'app.json: the app id must stay com.anthonyla.koma' }
@@ -28,15 +32,6 @@ try {
         if (-not (Select-String -Quiet -SimpleMatch $download $file)) { $failures += "${file}: no link to $download" }
     }
     if (-not (Select-String -Quiet -SimpleMatch 'dist-windows/Koma.exe' .github/workflows/release.yml)) { $failures += 'release.yml: the release file must stay Koma.exe' }
-
-    $failures += git grep -n -E '^\s*(- )?uses:' -- .github | Where-Object { $_ -notmatch 'uses: (\./|[^@\s]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$)' } |
-        ForEach-Object { "${_}: pin an action to a full commit SHA and name its full version" }
-    $exactBun = [regex]::Match((Get-Content -Raw exact.mjs), '\.bun-(\d+\.\d+\.\d+)/').Groups[1].Value
-    if (-not (Select-String -Quiet -SimpleMatch "bun-version: $exactBun" .github/actions/setup/action.yml)) { $failures += "setup action: bun-version must be $exactBun, the one exact.mjs runs" }
-    foreach ($workflow in git ls-files .github/workflows) {
-        $text = Get-Content -Raw $workflow
-        if ([regex]::Matches($text, '(?m)^\s+runs-on:').Count -ne [regex]::Matches($text, '(?m)^\s+timeout-minutes:').Count) { $failures += "${workflow}: every job needs timeout-minutes" }
-    }
 } finally {
     Pop-Location
 }

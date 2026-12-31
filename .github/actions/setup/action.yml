@@ -1,23 +1,22 @@
 name: Set up
-description: Bun, the Rust cache and the Exact checkout Koma builds against
+description: Bun, the Rust cache and the pinned Exact 3 checkout
 runs:
   using: composite
   steps:
     - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       with:
-        bun-version: 1.4.2
-    # One workspace only: rust-cache cleans the target once per workspace, keeping that workspace's
-    # packages, so a second workspace sharing the target deletes the first one's artifacts.
-    - name: Cache Rust builds per Exact commit, overlay patch and Cargo.lock
+        bun-version: 1.4.5
+    - shell: pwsh
+      run: |
+        scripts/setup.ps1
+        C:\msys64\usr\bin\bash.exe -lc "pacman -Sy --needed --noconfirm mingw-w64-ucrt-x86_64-spirv-tools"
+        if ($LASTEXITCODE) { throw 'Could not install SPIRV-Tools' }
+        'EXACT_SPIRV_VAL=C:\msys64\ucrt64\bin\spirv-val.exe' >> $env:GITHUB_ENV
+        'CARGO_PROFILE_DEV_DEBUG=0' >> $env:GITHUB_ENV
+    - name: Cache Exact 3 and app Rust builds
       uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
-        workspaces: .exact/shells -> ../../target
-        key: ${{ hashFiles('exact.mjs', 'patches/exact-overlay.patch', 'Cargo.lock') }}
-    # Cargo rebuilds a path dependency whose sources are newer than its artifacts, and a fresh
-    # clone dates every file now, so the checkout is cached to keep its modification times.
-    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: vendor/exact
-        key: exact-${{ runner.os }}-${{ hashFiles('exact.mjs', 'patches/exact-overlay.patch') }}
-    - shell: pwsh
-      run: scripts/setup.ps1
+        workspaces: |-
+          vendor/exact3 -> target
+          . -> target
+        shared-key: ${{ hashFiles('exact3.commit', 'Cargo.lock') }}-verify

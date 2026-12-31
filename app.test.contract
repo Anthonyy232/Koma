@@ -1,15 +1,44 @@
 size 1440x900
 epoch "2026-12-01T04:15:31Z"
 time-zone "America/New_York"
+answer call "captureScreens" with { "left": 0, "top": 0, "width": 1440, "height": 900, "pointerX": 120, "pointerY": 120, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 1440, "height": 900, "scale": 1, "primary": true }] }
+answer call "releaseScreens" with true
+answer call "discardPicture" with false
+answer call "writeImage" with null
+answer call "saveScreenshot" with "saved"
+answer events "hotkey" with [at 0 { "registered": true, "reason": "", "presses": 0 }]
+answer events "login" with [at 0 { "enabled": false, "status": "notRegistered", "launchedAtLogin": false }]
 
-test "a drag too small to be meant selects nothing"
+test "a drag too small to be meant selects nothing":
   clock +1
   clock data
   tap "stage" drag 2 2 from 50 60
   expect state chosen == false
   expect state w == 0
 
-test "a corner resizes both sides, an edge one, past the opposite edge it flips, and too small a resize is undone"
+test "selection and resize use the size at release":
+  clock +1
+  clock data
+  expect state cursor == "crosshair"
+  tap "stage" drag 2 2 from 50 60 release 250 160
+  expect state chosen == true
+  expect state cursor == "nwse-resize"
+  tap "stage" drag -50 -10 from 250 160 release 52 62
+  expect state w == 200
+  expect state h == 100
+
+test "pixelation reaches the release point beyond the last move":
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Pixelate"
+  tap "stage" drag 90 30 from 100 100 release 200 140
+  expect state marks.length == 1
+  expect state marks.0.tool == "pixelate"
+  expect state marks.0.x1 == 200
+  expect state marks.0.y1 == 140
+
+test "a corner resizes both sides, an edge one, past the opposite edge it flips, and too small a resize is undone":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -21,11 +50,47 @@ test "a corner resizes both sides, an edge one, past the opposite edge it flips,
   tap "stage" drag 0 30 from 175 200
   expect state w == 250
   expect state h == 170
+  expect state cursor == "ns-resize"
   tap "stage" drag -300 0 from 300 145
   expect state x == 0
   expect state w == 50
+  expect state cursor == "ew-resize"
 
-test "a narrow selection resizes from the edge nearest the pointer"
+test "the cursor follows the tool under a stationary pointer":
+  clock +1
+  clock data
+  tap "stage" drag -200 100 from 250 60
+  expect state cursor == "nesw-resize"
+  tap "stage" drag 0 0 from 150 110
+  expect state cursor == "move"
+  tap "Text"
+  expect state cursor == "text"
+  tap "Pen"
+  expect state cursor == "crosshair"
+
+test "an off-center grip keeps its offset on a click, a vertical slide and a corner flip":
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "stage" drag 0 0 from 253 110
+  expect state w == 200
+  tap "stage" drag 0 20 from 247 110
+  expect state w == 200
+  tap "stage" drag -220 -130 from 247 158
+  expect state x == 30
+  expect state y == 30
+  expect state w == 20
+  expect state h == 30
+
+test "dragging inside the grip to the last pixel reaches the desktop edges without overshooting":
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "stage" drag 1190 742 from 249 157
+  expect state w == 1390
+  expect state h == 840
+
+test "a narrow selection resizes from the edge nearest the pointer":
   clock +1
   clock data
   tap "stage" drag 4 100 from 50 60
@@ -33,7 +98,7 @@ test "a narrow selection resizes from the edge nearest the pointer"
   expect state x == 50
   expect state w == 54
 
-test "the selection moves, and stays on the desktop"
+test "the selection moves, and stays on the desktop":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -41,7 +106,7 @@ test "the selection moves, and stays on the desktop"
   expect state x == 0
   expect state y == 80
 
-test "the bar sits centred under the selection, over it near the display's foot, else inside it, and the size label goes inside when the display's top or the bar leaves no room"
+test "the bar sits centred under the selection, over it near the display's foot, else inside it, and the size label goes inside when the display's top or the bar leaves no room":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -55,8 +120,8 @@ test "the bar sits centred under the selection, over it near the display's foot,
   expect state barY == 824
   expect state labelAbove == false
 
-test "the bar stays on the pointer's display, centred on it until an area is selected"
-  prefer extension window-management.getPointerPosition={"screenX": 770, "screenY": 450, "clientX": 770, "clientY": 450, "screen": {"left": 300, "top": 0, "width": 940, "height": 900, "availLeft": 300, "availTop": 0, "availWidth": 940, "availHeight": 900, "devicePixelRatio": 2, "isPrimary": true, "isInternal": true, "label": "Middle display", "clientRect": {"x": 300, "y": 0, "width": 940, "height": 900}}}
+test "the bar stays on the pointer's display, centred on it until an area is selected":
+  answer call "captureScreens" with { "left": 0, "top": 0, "width": 1440, "height": 900, "pointerX": 770, "pointerY": 450, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 300, "top": 0, "width": 940, "height": 900, "scale": 1, "primary": false }, { "image": "app:/data/modules/screen-capture/1.png", "left": 0, "top": 0, "width": 300, "height": 900, "scale": 1, "primary": true }, { "image": "app:/data/modules/screen-capture/2.png", "left": 1240, "top": 0, "width": 200, "height": 900, "scale": 1, "primary": false }] }
   clock +1
   clock data
   expect layout "bar" centerX == 770
@@ -65,42 +130,86 @@ test "the bar stays on the pointer's display, centred on it until an area is sel
   tap "stage" drag 200 100 from 1200 300
   expect layout "bar" right == 1232
 
-test "the bar stays on the pointer's display when the selection reaches past it or is on another"
-  prefer extension window-management.getPointerPosition={"screenX": 400, "screenY": 100, "clientX": 400, "clientY": 100, "screen": {"left": 0, "top": 0, "width": 1440, "height": 600, "availLeft": 0, "availTop": 0, "availWidth": 1440, "availHeight": 600, "devicePixelRatio": 2, "isPrimary": true, "isInternal": true, "label": "Short display", "clientRect": {"x": 0, "y": 0, "width": 1440, "height": 600}}}
+test "a narrow display keeps the toolbar actions in reach above and below off-centre selections":
+  answer call "captureScreens" with { "left": 0, "top": 0, "width": 720, "height": 900, "pointerX": 360, "pointerY": 450, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 720, "height": 900, "scale": 1, "primary": true }] }
+  size 720x900
+  clock +1
+  clock data
+  expect layout "bar" centerX == 360
+  expect layout "bar" right <= 712
+  tap "stage" drag 100 100 from 10 10
+  expect layout "bar" left == 8
+  expect layout "bar" top == 122
+  expect layout "Move" left >= 8
+  tap "stage" drag 100 100 from 600 780
+  expect layout "bar" right == 712
+  expect layout "bar" bottom == 768
+  expect layout "Cancel" left >= 8
+  expect layout "Save" right <= 712
+  expect layout "Copy" right <= 712
+  expect layout "Copy" bottom <= layout "bar" bottom
+
+test "the smallest toolbar keeps the tool and command rows inside the bar":
+  answer call "captureScreens" with { "left": 0, "top": 0, "width": 320, "height": 640, "pointerX": 160, "pointerY": 320, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 320, "height": 640, "scale": 1, "primary": true }] }
+  size 320x640
+  clock +1
+  clock data
+  expect layout "Move" left >= 8
+  expect layout "Pixelate" right <= 312
+  expect layout "Undo" left >= 8
+  expect layout "Copy" right <= 312
+  expect layout "Cancel" centerY == layout "Copy" centerY
+  expect layout "Copy" bottom <= layout "bar" bottom
+  expect layout "bar" bottom <= 632
+
+test "the bar stays on the pointer's display when the selection reaches past it or is on another":
+  answer call "captureScreens" with { "left": 0, "top": 0, "width": 1440, "height": 900, "pointerX": 400, "pointerY": 100, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 1440, "height": 600, "scale": 1, "primary": true }, { "image": "app:/data/modules/screen-capture/1.png", "left": 0, "top": 600, "width": 1440, "height": 300, "scale": 1, "primary": false }] }
   clock +1
   clock data
   tap "stage" drag 200 -690 from 100 700
   expect state barY == 548
-  prefer extension window-management.getPointerPosition={"screenX": 400, "screenY": 400, "clientX": 400, "clientY": 400, "screen": {"left": 0, "top": 300, "width": 1440, "height": 600, "availLeft": 0, "availTop": 300, "availWidth": 1440, "availHeight": 600, "devicePixelRatio": 2, "isPrimary": true, "isInternal": true, "label": "Short display", "clientRect": {"x": 0, "y": 300, "width": 1440, "height": 600}}}
+
+test "a selection above the pointer display keeps the toolbar on that display":
+  answer call "captureScreens" with { "left": 0, "top": 0, "width": 1440, "height": 900, "pointerX": 400, "pointerY": 400, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 300, "width": 1440, "height": 600, "scale": 1, "primary": false }, { "image": "app:/data/modules/screen-capture/1.png", "left": 0, "top": 0, "width": 1440, "height": 300, "scale": 1, "primary": true }] }
+  clock +1
+  clock data
   tap "stage" drag 200 100 from 600 60
   expect state barY == 308
 
-test "a right press on the stage does nothing"
+test "a right press on the stage does nothing":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
-  tap "stage" contextmenu
+  tap "stage" contextmenu expect refusal
   expect state chosen == true
 
-test "a press beside the bar reaches the stage"
+test "a press beside the bar reaches the stage":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
   tap "stage" drag 100 100 from 1000 190
   expect state x == 1000
 
-test "tool keys select a curved pen stroke and a straight line"
+test "lifting the pen at the last sample leaves a single point after the start":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
-  type "stage" key "p"
-  tap "stage" drag 30 0 from 100 100 then 0 20
+  tap "Pen"
+  tap "stage" drag 30 20 from 100 100 over 1
+  expect state marks.0.path == "[130,120]"
+
+test "the drawing tools produce a curved pen stroke and a straight line":
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Pen"
+  tap "stage" drag 30 0 from 100 100 over 1 release 130 120
   expect state marks.0.tool == "pen"
   expect state marks.0.x0 == 100
-  expect state marks.0.path.0.y == 100
+  expect state marks.0.path == "[130,100],[130,120]"
   expect state marks.0.x1 == 130
   expect state marks.0.y1 == 120
-  type "stage" key "l"
+  tap "Line"
   tap "stage" drag 50 20 from 100 120
   expect state marks.1.tool == "line"
   expect state marks.1.x0 == 100
@@ -108,28 +217,28 @@ test "tool keys select a curved pen stroke and a straight line"
   expect state marks.1.x1 == 150
   expect state marks.1.y1 == 140
 
-test "Ctrl+Z takes a mark back, and Ctrl+Shift+Z or Ctrl+Y returns it"
+test "Undo and Redo restore a pen stroke across repeated edits":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
   tap "Pen"
   tap "stage" drag 50 20 from 100 100
-  type "stage" key "Control+z"
+  tap "Undo"
   expect state marks == []
-  type "stage" key "Control+Shift+Z"
+  tap "Redo"
   expect state marks.0.tool == "pen"
-  type "stage" key "Control+z"
+  tap "Undo"
   expect state marks == []
-  type "stage" key "Control+y"
+  tap "Redo"
   expect state marks.0.tool == "pen"
 
-test "a new mark or a typed text ends Redo, and putting down an empty text does not"
+test "a new mark or a typed text ends Redo, and putting down an empty text does not":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
   tap "Line"
   tap "stage" drag 50 20 from 100 100
-  type "stage" key "Control+z"
+  tap "Undo"
   tap "Text"
   tap "stage" drag 0 0 from 100 100
   tap "stage" drag 0 0 from 150 150
@@ -138,25 +247,25 @@ test "a new mark or a typed text ends Redo, and putting down an empty text does 
   type "words" "Hi"
   type "words" key "Enter"
   expect state undone == []
-  type "stage" key "Control+z"
+  tap "Undo"
   tap "Line"
   tap "stage" drag 50 20 from 100 100
   expect state undone == []
 
-test "a new selection ends Redo, and moving the selection does not"
+test "a new selection ends Redo, and moving the selection does not":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
   tap "Line"
   tap "stage" drag 50 20 from 100 100
-  type "stage" key "Control+z"
+  tap "Undo"
   tap "Move"
   tap "stage" drag 20 20 from 150 110
   expect state undone.0.tool == "line"
   tap "stage" drag 100 100 from 600 500
   expect state undone == []
 
-test "with marks to keep, a press outside the selection does not start a new one"
+test "with marks to keep, a press outside the selection does not start a new one":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -165,19 +274,19 @@ test "with marks to keep, a press outside the selection does not start a new one
   tap "stage" drag 100 100 from 600 500
   expect state x == 50
 
-test "a shape that ends where it began, or a pixelation with no area, leaves no mark; a line's dot and a flat rectangle stay"
+test "a shape that ends where it began, or a pixelation with no area, leaves no mark; a line's dot and a flat rectangle stay":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
   tap "Line"
   tap "stage" drag 50 20 from 100 100
-  type "stage" key "Control+z"
+  tap "Undo"
   tap "Rectangle"
   tap "stage" drag 0 0 from 100 100
   tap "Pixelate"
   tap "stage" drag 30 0 from 100 100
   tap "Arrow"
-  tap "stage" drag 30 20 from 100 100 then -30 -20
+  tap "stage" drag 30 20 from 100 100 release 100 100
   expect state marks == []
   expect state undone.0.tool == "line"
   tap "stage" drag 100 100 from 600 500
@@ -188,28 +297,31 @@ test "a shape that ends where it began, or a pixelation with no area, leaves no 
   tap "stage" drag 0 30 from 650 550
   expect state marks.1.tool == "rect"
 
-test "text is typed where it was placed, at the text size, and Esc leaves the text"
+test "text is typed where it was placed, at the text size, and Cancel leaves the text":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
   tap "Text"
   tap "stage" drag 0 0 from 100 100
+  expect focused "words"
   type "words" "Hi"
+  expect layout "words" left == 100
+  expect layout "words" centerY == 112 within 0.5
   type "words" key "Enter"
   tap "stage" drag 0 0 from 120 130
   type "words" "gone"
-  type "words" key "Escape"
+  tap "Cancel"
   expect state writing == false
   expect state words == ""
   expect state marks.0.tool == "text"
   expect state marks.0.text == "Hi"
   expect state marks.0.fontSize == 24
   expect state marks.0.x0 == 100
-  expect state marks.0.y0 == 100
-  type "stage" key "Control+z"
+  expect state marks.0.y0 == 112
+  tap "Undo"
   expect state marks == []
 
-test "while typing, Ctrl+Z and Ctrl+S are the text's"
+test "typing keeps focus on the field and leaves the existing mark intact":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -217,25 +329,27 @@ test "while typing, Ctrl+Z and Ctrl+S are the text's"
   tap "stage" drag 50 20 from 100 100
   tap "Text"
   tap "stage" drag 0 0 from 100 130
-  type "words" key "Control+z"
-  type "words" key "Control+s"
+  type "words" "z s"
+  expect focused "words"
+  expect state words == "z s"
   expect state writing == true
   expect state marks.0.tool == "line"
-  expect sent picture times == 0
+  expect sent saveScreenshot times == 0
 
-test "while typing, a press only puts the text down, and the cursor says so"
+test "while typing, a press only puts the text down":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
   tap "Text"
   tap "stage" drag 0 0 from 100 100
   type "words" "Hi"
+  expect focused "words"
   expect state cursor == "default"
   tap "stage" drag 50 40 from 250 160
   expect state marks.0.text == "Hi"
   expect state w == 200
 
-test "a tool change or Copy puts the typed text down first"
+test "a tool change or Move puts the typed text down first":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -247,10 +361,10 @@ test "a tool change or Copy puts the typed text down first"
   tap "Text"
   tap "stage" drag 0 0 from 100 130
   type "words" "Yo"
-  tap "Copy"
+  tap "Move"
   expect state marks.1.text == "Yo"
 
-test "Undo and Redo put the typed text down first"
+test "Undo and Redo put the typed text down first":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -270,37 +384,173 @@ test "Undo and Redo put the typed text down first"
   expect state writing == false
   expect state marks.1.text == "Hi"
 
-test "a second command cannot redirect an outstanding copy"
-  clock +1
-  clock data
-  tap "Copy"
-  tap "Save"
-  expect sent picture times == 1
-  clock data
-  clock settle
-  expect state copied == true
-  expect sent save times == 0
-
-test "Copy delivers a picture of the selection"
+test "a selected area has the bounds of the requested crop":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
+  expect layout "ink" width == 1440
+  expect state x == 50
+  expect state y == 60
+  expect state w == 200
+  expect state h == 100
+
+test "a small crop keeps its desktop while undoing and redoing a stroke":
+  clock +1
+  clock data
+  tap "stage" drag 300 180 from 50 60
+  tap "Line"
+  tap "stage" drag 100 20 from 100 120
+  expect layout "ink" height == 900
+  tap "Undo"
+  expect layout "ink" width == 1440
+  expect state w == 300
+  tap "Redo"
+  expect state h == 180
+  expect state marks.0.x1 == 200
+
+test "a fractional-scale display keeps physical coordinates through undo and redo":
+  answer call "captureScreens" with { "left": 0, "top": 0, "width": 1440, "height": 900, "pointerX": 120, "pointerY": 120, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 1440, "height": 900, "scale": 1.5, "primary": true }] }
+  clock +1
+  clock data
+  tap "stage" drag 1200 700 from 50 60
+  tap "Pixelate"
+  tap "stage" drag 530 120 from 150 150
+  expect state marks.0.x1 == 680
+  expect state marks.0.y1 == 270
+  tap "Pen"
+  tap "stage" drag 320 140 from 150 120
+  tap "Undo"
+  expect state marks.0.tool == "pixelate"
+  tap "Redo"
+  expect state marks.1.x1 == 470
+  expect state marks.1.y1 == 260
+
+test "a mark that crosses an edge is clipped until the selection grows to fit":
+  clock +1
+  clock data
+  tap "stage" drag 1000 700 from 50 60
+  tap "Line"
+  tap "stage" drag 980 30 from 150 130
+  expect state marks.0.x1 == 1130
+  expect state w == 1000
+  tap "Undo"
+  expect state marks == []
+  tap "Move"
+  tap "Redo"
+  tap "stage" drag 150 0 from 1050 150
+  expect state w == 1150
+  expect state marks.0.x1 == 1130
+
+test "moving a marked crop or resizing one edge changes its bounds without moving the marks":
+  clock +1
+  clock data
+  tap "stage" drag 1120 600 from 100 70
+  tap "Pixelate"
+  tap "stage" drag 720 315 from 210 142
+  tap "Line"
+  tap "stage" drag 930 100 from 180 230
+  tap "stage" drag -700 0 from 1220 370 release 720 370
+  expect state w == 620
+  tap "stage" drag 0 -220 from 400 670
+  expect state h == 380
+  tap "Move"
+  tap "stage" drag 36 44 from 240 220
+  expect state marks.1.x1 == 1110
+  expect state w == 620
+  expect state h == 380
+  expect state x == 136
+  expect state y == 114
+
+test "short and long strokes keep their own endpoints":
+  clock +1
+  clock data
+  tap "stage" drag 1200 700 from 50 60
+  tap "Pen"
+  tap "stage" drag 50 40 from 150 160
+  expect state marks.0.x1 == 200
+  expect tree has "ink"
+  tap "stage" drag 980 520 from 150 160
+  expect state marks.1.x1 == 1130
+  tap "stage" drag 10 10 from 150 160
+  expect state marks.2.x1 == 160
+
+test "shrinking a selection keeps redactions intact for later growth":
+  clock +1
+  clock data
+  tap "stage" drag 1250 720 from 50 60
+  tap "Pixelate"
+  tap "stage" drag 1030 80 from 150 130
+  tap "stage" drag -350 0 from 1300 190
+  expect state w == 900
+  tap "stage" drag -1 0 from 950 190
+  expect state w == 899
+  expect state marks.0.x1 == 1180
+  tap "stage" drag 351 0 from 949 190
+  expect state w == 1250
+  expect state marks.0.x1 == 1180
+
+test "redactions over a line and on a clean desktop undo independently":
+  clock +1
+  clock data
+  tap "stage" drag 1200 700 from 50 60
+  tap "Line"
+  tap "stage" drag 520 10 from 150 240
+  tap "Pixelate"
+  tap "stage" drag 570 180 from 125 120
+  expect state marks.1.tool == "pixelate"
+  tap "Undo"
+  tap "Undo"
+  tap "stage" drag 570 180 from 125 120
+  expect state marks.0.tool == "pixelate"
+  expect state marks.length == 1
+  expect state undone == []
+
+test "an unmarked whole display reuses its still and a failed save leaves it editable":
+  clock +1
+  clock data
+  tap "stage" drag 1440 900 from 0 0
+  fail call "saveScreenshot" as unavailable times 1
+  tap "Save"
+  clock data
+  clock settle
+  expect sent saveScreenshot.0.path == "app:/data/modules/screen-capture/0.png"
+  tap "Text"
+  tap "stage" drag 0 0 from 100 120
+  type "words" "Title"
+  tap "Move"
+  expect state marks.0.text == "Title"
+
+test "a crop one pixel short of the display still excludes its last column":
+  clock +1
+  clock data
+  tap "stage" drag 1439 900 from 0 0
+  expect state w == 1439
+  expect state h == 900
+
+test "with no selection Copy uses the whole desktop":
+  clock +1
+  clock data
   tap "Copy"
   clock data
   clock settle
-  expect sent picture.0 == "ink"
-  expect state copied == true
+  expect sent writeImage.0.source == "app:/data/modules/screen-capture/0.png"
+  expect sent releaseScreens times == 1
+  expect tree missing "stage"
 
-test "with no selection, Enter copies the whole desktop"
+test "a secondary display can be saved alone and a small drag restores the whole desktop":
+  answer call "captureScreens" with { "left": -720, "top": 0, "width": 1440, "height": 900, "pointerX": 100, "pointerY": 100, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 720, "height": 900, "scale": 1, "primary": true }, { "image": "app:/data/modules/screen-capture/1.png", "left": -720, "top": 0, "width": 720, "height": 900, "scale": 1, "primary": false }] }
   clock +1
   clock data
-  type "stage" key "Enter"
+  tap "stage" drag 720 900 from 0 0
+  fail call "saveScreenshot" as unavailable times 1
+  tap "Save"
   clock data
   clock settle
-  expect sent picture.0 == "screen"
-  expect state copied == true
+  expect sent saveScreenshot.0.path == "app:/data/modules/screen-capture/1.png"
+  tap "stage" drag 1 1 from 900 80
+  expect state chosen == false
 
-test "after a click on a button, Enter copies and does not press it again"
+test "Undo returns focus to the stage after taking back one mark":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -308,13 +558,11 @@ test "after a click on a button, Enter copies and does not press it again"
   tap "stage" drag 50 20 from 100 100
   tap "stage" drag 50 20 from 100 120
   tap "Undo"
-  type "stage" key "Enter"
-  expect state marks.0.tool == "line"
-  clock data
-  clock settle
-  expect state copied == true
+  expect focused "stage"
+  expect state marks.length == 1
+  expect state marks.0.y0 == 100
 
-test "while typing, a click on a colour leaves Enter to the text"
+test "while typing, a click on a colour leaves Enter to the text":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -322,11 +570,11 @@ test "while typing, a click on a colour leaves Enter to the text"
   tap "stage" drag 0 0 from 100 100
   type "words" "Hi"
   tap "Yellow"
-  type "stage" key "Enter"
+  type "words" key "Enter"
   expect state writing == false
   expect state marks.0.color == "#ffcc00"
 
-test "a stroke is drawn at the chosen weight"
+test "a stroke is drawn at the chosen weight":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -335,153 +583,195 @@ test "a stroke is drawn at the chosen weight"
   tap "stage" drag 50 20 from 100 100
   expect state marks.0.strokeWidth == 8
 
-test "the arrow keys move the tool, the colour and the weight"
+test "the selected tool, colour and weight are applied together":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
-  type "Move" key "ArrowRight"
-  expect state tool.name == "pen"
-  type "Red" key "ArrowRight"
-  expect state color == "#ffcc00"
-  type "Medium" key "ArrowLeft"
-  expect state size == 2
+  tap "Pen"
+  tap "Yellow"
+  tap "Thin"
+  tap "stage" drag 50 20 from 100 100
+  expect state marks.0.tool == "pen"
+  expect state marks.0.color == "#ffcc00"
+  expect state marks.0.strokeWidth == 2
 
-test "Tab stops once on the tools, the colours and the weights, at the one chosen"
+test "changing tools preserves the chosen colour and weight":
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
   tap "Line"
   tap "Green"
-  type "Green" key "Shift+Tab"
-  expect focused "Line"
-  type "Line" key "Tab"
-  expect focused "Green"
-  type "Green" key "Tab"
-  expect focused "Medium"
+  tap "Thick"
+  tap "Pen"
+  tap "stage" drag 30 20 from 100 100
+  expect state marks.0.tool == "pen"
+  expect state marks.0.strokeWidth == 8
+  expect state marks.0.color == "#34c759"
 
-test "Save writes a picture, named by the local time"
+test "Save writes a picture, named by the local time":
   clock +1
   clock data
-  tap "stage" drag 200 100 from 50 60
   tap "Save"
   clock data
   clock settle
-  expect state saved == true
-  expect sent save.1 == "screenshots:/Screenshot 2026-11-30 231531.png"
+  expect sent saveScreenshot times == 1
+  expect sent saveScreenshot.0.destination == "screenshots:/Screenshot 2026-11-30 231531.png"
+  expect tree missing "stage"
+  expect sent releaseScreens times == 1
 
-test "a failed copy clears when saving"
+test "Save cannot redirect a pending copy":
   clock +1
   clock data
-  tap "stage" drag 200 100 from 50 60
-  fail source copy times 1
+  defer call "writeImage"
+  tap "Copy"
+  tap "Save"
+  expect sent writeImage times == 1
+  expect sent saveScreenshot times == 0
+  expect sent releaseScreens times == 0
+  release call "writeImage"
+  clock settle
+  expect sent saveScreenshot times == 0
+  expect sent releaseScreens times == 1
+  expect tree missing "stage"
+
+test "Print Screen cannot replace a hidden capture while it is copying":
+  answer events "hotkey" with [at 0 { "registered": true, "reason": "", "presses": 0 }, at 100 { "registered": true, "reason": "", "presses": 1 }]
+  clock +1
+  clock data
+  defer call "writeImage"
+  tap "Copy"
+  prefer visibility-state hidden
+  clock +100
+  clock data
+  expect sent captureScreens times == 1
+  release call "writeImage"
+  clock settle
+  expect sent releaseScreens times == 1
+
+test "resizing during a copy keeps the source until the clipboard finishes":
+  clock +1
+  clock data
+  defer call "writeImage"
+  tap "Copy"
+  resize 1366x768
+  clock +10
+  expect sent releaseScreens times == 0
+  release call "writeImage"
+  clock settle
+  expect sent releaseScreens times == 1
+  expect tree missing "stage"
+
+test "a filename collision after resizing releases the old desktop":
+  clock +1
+  clock data
+  defer call "saveScreenshot"
+  answer call "saveScreenshot" with "exists"
+  tap "Save"
+  resize 1366x768
+  clock +10
+  expect sent releaseScreens times == 0
+  release call "saveScreenshot"
+  clock settle
+  expect sent releaseScreens times == 1
+  expect tree missing "stage"
+
+test "a failed copy clears when saving":
+  clock +1
+  clock data
+  fail call "writeImage" as unavailable times 1
   tap "Copy"
   clock data
   clock settle
   expect text "failure" == "Couldn’t copy the picture."
+  expect sent releaseScreens times == 0
   tap "Save"
   expect tree missing "failure"
   clock data
   clock settle
-  expect state saved == true
+  expect sent saveScreenshot times == 1
+  expect tree missing "stage"
 
-test "a failed save clears when copying"
+test "a failed save clears when copying":
   clock +1
   clock data
-  fail source save times 1
+  fail call "saveScreenshot" as unavailable times 1
   tap "Save"
+  expect sent saveScreenshot.0.path == "app:/data/modules/screen-capture/0.png"
   clock data
   clock settle
   expect text "failure" == "Couldn’t save the picture."
+  expect sent releaseScreens times == 0
   tap "Copy"
   expect tree missing "failure"
   clock data
   clock settle
-  expect state copied == true
+  expect sent writeImage times == 1
+  expect tree missing "stage"
 
-test "a failed picture can be taken again"
+test "a failed copy can be retried without capturing again":
   clock +1
   clock data
-  fail source picture times 1
+  fail call "writeImage" as unavailable times 1
   tap "Copy"
   clock data
   clock settle
   expect text "failure" == "Couldn’t copy the picture."
+  answer call "writeImage" with null
   tap "Copy"
-  expect tree missing "failure"
   clock data
   clock settle
-  expect state copied == true
+  expect sent writeImage times == 2
+  expect sent captureScreens times == 1
+  expect tree missing "stage"
 
-test "Print Screen kept by Windows is told apart from Print Screen held by another app"
-  prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "reserved"}
+test "Print Screen reserved by Windows points to Settings":
+  answer events "hotkey" with [at 0 { "registered": false, "reason": "reserved", "presses": 0 }]
+  expect text "login" == "Start at login"
   clock +1
   clock data
   expect text "hotkey" == "Windows is keeping Print Screen for itself. In Settings, under Accessibility, Keyboard, turn off “Use the Print screen key to open screen capture”."
-  prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "in-use"}
-  reload
+
+test "an unsupported capture key does not imply another app holds it":
+  answer events "hotkey" with [at 0 { "registered": false, "reason": "unsupported", "presses": 0 }]
+  clock +1
+  clock data
+  expect text "hotkey" == "Koma couldn’t register Print Screen."
+
+test "Print Screen held by another app is reported separately":
+  answer events "hotkey" with [at 0 { "registered": false, "reason": "taken", "presses": 0 }]
   clock +1
   clock data
   expect text "hotkey" == "Another app is using Print Screen."
 
-test "a Mac has its own capture key, words, Redo and file name"
-  prefer platform macos
-  prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "reserved"}
-  expect text "login" == "Open at Login"
+test "a registered shortcut has no warning and listens to Print Screen":
   clock +1
   clock data
-  expect text "hotkey" == "macOS won’t let Koma use ⇧⌘2."
-  tap "stage" drag 200 100 from 50 60
-  tap "Line"
-  tap "stage" drag 50 20 from 100 100
-  type "stage" key "Control+z"
-  type "stage" key "Control+y"
-  expect state marks == []
-  type "stage" key "Control+Shift+Z"
-  expect state marks.0.tool == "line"
-  tap "Save"
-  clock data
-  expect sent save.1 == "screenshots:/Screenshot 2026-11-30 at 23.15.31.png"
+  expect tree missing "hotkey"
+  expect sent globalShortcut.0.keys == "PrintScreen"
 
-test "Linux has its own words and file name, and Windows' capture key and Redo"
-  prefer platform linux
-  prefer extension global-shortcuts.globalShortcut={"registered": false, "reason": "reserved"}
-  expect text "login" == "Start at login"
-  clock +1
-  clock data
-  expect text "hotkey" == "The system is keeping Print for itself."
-  tap "stage" drag 200 100 from 50 60
-  tap "Line"
-  tap "stage" drag 50 20 from 100 100
-  type "stage" key "Control+z"
-  type "stage" key "Control+y"
-  expect state marks.0.tool == "line"
-  tap "Save"
-  clock data
-  expect sent save.1 == "screenshots:/Screenshot from 2026-11-30 23-15-31.png"
-
-test "the capture key starts the next capture clean"
+test "minimizing keeps a draft until the capture key starts a new picture":
+  answer events "hotkey" with [at 0 { "registered": true, "reason": "", "presses": 0 }, at 100 { "registered": true, "reason": "", "presses": 1 }]
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
   tap "Line"
   tap "stage" drag 50 20 from 100 100
   tap "stage" drag 50 20 from 100 120
-  type "stage" key "Control+z"
-  fail source copy times 1
-  tap "Copy"
-  clock data
-  clock settle
-  expect text "failure" == "Couldn’t copy the picture."
+  tap "Undo"
   tap "Text"
   tap "stage" drag 0 0 from 100 100
   type "words" "Hi"
-  // Hidden: the nearest the driver comes to a window put away.
+  defer call "captureScreens"
   prefer visibility-state hidden
-  tap listed globalShortcuts "capture"
   clock data
+  expect sent releaseScreens times == 0
+  expect state marks.0.tool == "line"
+  expect state words == "Hi"
+  clock +100
   prefer visibility-state visible
+  release call "captureScreens"
+  clock settle
   expect tree has "stage"
-  expect tree missing "failure"
   expect state chosen == false
   expect state w == 0
   expect state marks == []
@@ -489,30 +779,162 @@ test "the capture key starts the next capture clean"
   expect state writing == false
   expect state words == ""
 
-test "the capture key leaves a capture under way alone"
+test "cancel and copy each clear the capture once, and the shortcut brings back a fresh one":
+  answer events "hotkey" with [at 0 { "registered": true, "reason": "", "presses": 0 }, at 100 { "registered": true, "reason": "", "presses": 1 }]
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
-  tap listed globalShortcuts "capture"
+  tap "Line"
+  tap "stage" drag 50 20 from 100 100
+  tap "stage" drag 50 20 from 100 120
+  tap "Undo"
+  tap "Cancel"
+  clock data
+  clock settle
+  expect tree missing "stage"
+  expect state marks == []
+  expect state undone == []
+  expect sent releaseScreens times == 1
+  defer call "captureScreens"
+  prefer visibility-state hidden
+  clock +100
+  prefer visibility-state visible
+  release call "captureScreens"
+  clock data
+  clock +1
+  clock data
+  expect tree has "stage"
+  expect state chosen == false
+  expect sent captureScreens times == 2
+  tap "Copy"
+  clock data
+  clock settle
+  expect sent writeImage times == 1
+  expect tree missing "stage"
+  expect sent releaseScreens times == 2
+
+test "the capture key leaves a capture under way alone":
+  answer events "hotkey" with [at 0 { "registered": true, "reason": "", "presses": 0 }, at 100 { "registered": true, "reason": "", "presses": 1 }]
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  clock +100
   clock data
   expect sent captureScreens times == 1
 
-test "a change of displays outdates the frozen desktop"
+test "a change of viewport invalidates the frozen desktop":
   clock +1
   clock data
-  expect state outdated == false
-  prefer extension window-management.getScreenDetails={"screens": [{"left": 0, "top": 0, "width": 1440, "height": 900, "availLeft": 0, "availTop": 0, "availWidth": 1440, "availHeight": 900, "devicePixelRatio": 1.5, "isPrimary": true, "isInternal": true, "label": "Agent display"}], "currentScreen": {"left": 0, "top": 0, "width": 1440, "height": 900, "availLeft": 0, "availTop": 0, "availWidth": 1440, "availHeight": 900, "devicePixelRatio": 1.5, "isPrimary": true, "isInternal": true, "label": "Agent display"}}
-  clock data
-  expect state outdated == true
+  expect tree has "stage"
+  resize 1366x768
+  clock settle
+  expect tree missing "stage"
+  expect sent releaseScreens times == 1
 
-test "a capture that fails draws nothing, and the capture key tries again"
-  fail source captureScreens times 1
+test "a capture that fails draws nothing, and the capture key tries again":
+  answer events "hotkey" with [at 0 { "registered": true, "reason": "", "presses": 0 }, at 100 { "registered": true, "reason": "", "presses": 1 }]
+  fail call "captureScreens" as unavailable times 1
   clock +1
   clock data
   clock +1
   expect tree missing "stage"
   expect sent captureScreens times == 1
-  tap listed globalShortcuts "capture"
+  answer call "captureScreens" with { "left": 0, "top": 0, "width": 1440, "height": 900, "pointerX": 120, "pointerY": 120, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 1440, "height": 900, "scale": 1, "primary": true }] }
+  clock +100
   clock data
   expect sent captureScreens times == 2
   expect tree has "stage"
+
+
+test "an existing file leaves the capture available for another save":
+  answer call "saveScreenshot" with "exists"
+  clock +1
+  clock data
+  tap "Save"
+  clock settle
+  expect text "failure" == "Couldn’t save the picture."
+  expect sent releaseScreens times == 0
+  answer call "saveScreenshot" with "saved"
+  defer call "saveScreenshot"
+  clock +1000
+  tap "Save"
+  expect tree missing "failure"
+  tap "Cancel"
+  expect sent releaseScreens times == 0
+  release call "saveScreenshot"
+  clock settle
+  expect sent saveScreenshot times == 2
+  expect sent saveScreenshot.0.destination == "screenshots:/Screenshot 2026-11-30 231532.png"
+  expect sent releaseScreens times == 1
+  expect tree missing "stage"
+
+test "an unreadable login registration offers a way out without capturing":
+  answer events "login" with [] error at 0
+  clock settle
+  expect sent captureScreens times == 0
+  expect text "login-failure" == "Koma couldn’t check Start at login. No screenshot was taken."
+  tap "Close"
+  expect sent releaseScreens times == 0
+  expect no failures
+
+test "starting at login waits for the capture key":
+  answer events "login" with [at 0 { "enabled": true, "status": "enabled", "launchedAtLogin": true }]
+  answer events "hotkey" with [at 0 { "registered": true, "reason": "", "presses": 0 }, at 100 { "registered": true, "reason": "", "presses": 1 }]
+  clock +1
+  clock data
+  expect sent captureScreens times == 0
+  expect sent discardPicture times == 1
+  clock +100
+  clock data
+  expect sent captureScreens times == 1
+  expect tree has "stage"
+
+test "a failed startup cleanup warns the user and retries when the capture ends":
+  fail call "discardPicture" as unavailable times 1
+  clock +1
+  clock data
+  expect tree has "cleanup-failure"
+  answer call "discardPicture" with true
+  tap "Cancel"
+  clock settle
+  expect sent discardPicture times == 2
+
+test "copy keeps the edited picture until the clipboard receives it":
+  clock +1
+  clock data
+  tap "stage" drag 1440 900 from 0 0
+  tap "Pixelate"
+  tap "stage" drag 200 100 from 50 60
+  tap "Copy"
+  prefer visibility-state hidden
+  clock +1
+  expect tree has "ink"
+  expect sent discardPicture times == 1
+  expect sent writeImage times == 0
+  expect sent releaseScreens times == 0
+  defer call "writeImage"
+  answer capture "ink" "app:/data/picture.png" clip 0 0 1440 900 with 1440x900
+  expect sent writeImage.0.source == "app:/data/picture.png"
+  expect sent discardPicture times == 1
+  release call "writeImage"
+  clock settle
+  expect sent discardPicture times == 2
+  expect sent releaseScreens times == 1
+  expect tree missing "ink"
+
+test "a failed crop can be saved again without recapturing the screen":
+  clock +1
+  clock data
+  tap "stage" drag 200 100 from 50 60
+  tap "Save"
+  fail capture "ink" "app:/data/picture.png" clip 50 60 200 100 with "UnknownError" "Disk full"
+  clock settle
+  expect text "failure" == "Couldn’t save the picture."
+  expect sent saveScreenshot times == 0
+  expect sent releaseScreens times == 0
+  tap "Save"
+  answer capture "ink" "app:/data/picture.png" clip 50 60 200 100 with 200x100
+  clock settle
+  expect sent saveScreenshot.0.path == "app:/data/picture.png"
+  expect sent captureScreens times == 1
+  expect tree missing "stage"

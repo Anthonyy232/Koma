@@ -5,15 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Koma: your screen, framed</title>
   <meta name="description" content="A screenshot tool for Windows: freeze the desktop, drag an area, mark it up, then copy or save it.">
+  <meta name="theme-color" content="#f5f3ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="Koma: your screen, framed">
   <meta property="og:description" content="A screenshot tool for Windows. Freeze the desktop, drag an area, mark it up, then copy or save it.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://anthonyy232.github.io/Koma/">
-  <meta name="theme-color" content="#f5f3ee" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#171614" media="(prefers-color-scheme: dark)">
+  <meta property="og:image" content="https://anthonyy232.github.io/Koma/img/social.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://anthonyy232.github.io/Koma/">
-  <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="preload" href="fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="logo-small.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -32,7 +36,7 @@
 
   <main id="main">
     <section class="hero wrap">
-      <h1>your screen, <em>framed</em></h1>
+      <h1>Your screen, <em>framed</em></h1>
       <p class="lede">A screenshot tool for Windows. Freeze the desktop, drag an area, mark it up, then copy or save it.</p>
       <div class="actions">
         <a class="button" href="https://github.com/Anthonyy232/Koma/releases/latest/download/Koma.exe">Download Koma for Windows</a>
@@ -40,8 +44,8 @@
       </div>
       <div class="stage">
         <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="img/hero-dark.png">
-          <img class="shot" src="img/hero-light.png" width="2000" height="1125" alt="An area selected on a frozen desktop, with an arrow, an ellipse, a text note and a pixelated block drawn on it, and Koma's toolbar below.">
+          <source media="(prefers-color-scheme: dark)" srcset="img/hero-dark.webp">
+          <img class="shot" src="img/hero-light.webp" width="2000" height="1125" alt="An area selected on a frozen desktop, with an arrow, an ellipse, a text note and a pixelated block drawn on it, and Koma's toolbar below.">
         </picture>
       </div>
     </section>
@@ -58,8 +62,8 @@
         </div>
         <div class="stage">
           <picture>
-            <source media="(prefers-color-scheme: dark)" srcset="img/select-dark.png">
-            <img class="shot" src="img/select-light.png" width="406" height="395" loading="lazy" alt="The corner of a selected area over a checklist, with its handles and its size in pixels.">
+            <source media="(prefers-color-scheme: dark)" srcset="img/select-dark.webp">
+            <img class="shot" src="img/select-light.webp" width="406" height="395" loading="lazy" alt="The corner of a selected area over a checklist, with its handles and its size in pixels.">
           </picture>
         </div>
       </section>
@@ -80,8 +84,8 @@
         </div>
         <div class="stage">
           <picture>
-            <source media="(prefers-color-scheme: dark)" srcset="img/marks-dark.png">
-            <img class="shot" src="img/marks-light.png" width="426" height="422" loading="lazy" alt="An arrow and a text note drawn in red on a map.">
+            <source media="(prefers-color-scheme: dark)" srcset="img/marks-dark.webp">
+            <img class="shot" src="img/marks-light.webp" width="426" height="422" loading="lazy" alt="An arrow and a text note drawn in red on a map.">
           </picture>
         </div>
       </section>
@@ -97,8 +101,8 @@
         </div>
         <div class="stage">
           <picture>
-            <source media="(prefers-color-scheme: dark)" srcset="img/pixelate-dark.png">
-            <img class="shot" src="img/pixelate-light.png" width="363" height="227" loading="lazy" alt="A door code and a Wi-Fi password under a checklist, covered by pixelated blocks.">
+            <source media="(prefers-color-scheme: dark)" srcset="img/pixelate-dark.webp">
+            <img class="shot" src="img/pixelate-light.webp" width="363" height="227" loading="lazy" alt="A door code and a Wi-Fi password under a checklist, covered by pixelated blocks.">
           </picture>
         </div>
       </section>
@@ -116,8 +120,8 @@
         </div>
         <div class="stage">
           <picture>
-            <source media="(prefers-color-scheme: dark)" srcset="img/deliver-dark.png">
-            <img class="shot" src="img/deliver-light.png" width="531" height="113" loading="lazy" alt="Koma's toolbar under the selected area: colours, weights, undo, redo, cancel, save and a Copy button.">
+            <source media="(prefers-color-scheme: dark)" srcset="img/deliver-dark.webp">
+            <img class="shot" src="img/deliver-light.webp" width="531" height="113" loading="lazy" alt="Koma's toolbar under the selected area: colours, weights, undo, redo, cancel, save and a Copy button.">
           </picture>
         </div>
       </section>
@@ -125,7 +129,7 @@
 
     <section class="more wrap">
       <div class="num">And</div>
-      <h2>nothing <em>else</em></h2>
+      <h2>Nothing <em>else</em></h2>
       <ul>
         <li>
           <h3>One file</h3>
@@ -148,7 +152,7 @@
       <div class="cols">
         <div>
           <h3>Windows 10 and 11</h3>
-          <p>Download Koma.exe and run it. It isn't code-signed, so Windows SmartScreen may warn the first time: choose More info, then Run anyway.</p>
+          <p>Koma needs a 64-bit PC with a Vulkan graphics driver. Download Koma.exe and run it. It isn't code-signed, so Windows SmartScreen may warn the first time: choose More info, then Run anyway.</p>
           <div class="actions"><a class="button" href="https://github.com/Anthonyy232/Koma/releases/latest/download/Koma.exe">Download Koma for Windows</a></div>
         </div>
         <div>

@@ -2,9 +2,14 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "contract: build this file",
-      "type": "shell",
-      "command": "bun exact.mjs contract build \"${file}\"",
+      "label": "contract: check this file",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        ". ./scripts/native.ps1; $env:RUSTUP_TOOLCHAIN = Get-ExactToolchain; Invoke-Exact check \"${file}\""
+      ],
       "problemMatcher": "$exact-contract",
       "presentation": {
         "reveal": "silent",
@@ -13,8 +18,13 @@
     },
     {
       "label": "contract: format this file",
-      "type": "shell",
-      "command": "bun exact.mjs contract fmt \"${file}\"",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        ". ./scripts/native.ps1; $env:RUSTUP_TOOLCHAIN = Get-ExactToolchain; Invoke-Exact fmt \"${file}\""
+      ],
       "problemMatcher": "$exact-contract",
       "presentation": {
         "reveal": "silent",
@@ -23,8 +33,13 @@
     },
     {
       "label": "app: test on Windows",
-      "type": "shell",
-      "command": "bun exact.mjs test windows",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        ". ./scripts/native.ps1; $env:RUSTUP_TOOLCHAIN = Get-ExactToolchain; Invoke-Exact test --target windows"
+      ],
       "problemMatcher": [
         "$exact-contract",
         "$rustc"
@@ -36,8 +51,13 @@
     },
     {
       "label": "app: run on Windows",
-      "type": "shell",
-      "command": "bun exact.mjs windows --run",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        ". ./scripts/native.ps1; $env:RUSTUP_TOOLCHAIN = Get-ExactToolchain; Invoke-Exact dev windows"
+      ],
       "problemMatcher": [
         "$exact-contract",
         "$rustc"

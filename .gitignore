@@ -1,11 +1,15 @@
 target/
 /vendor/
+/modules/global-shortcuts/
+/modules/screen-capture/
+/modules/screenshots/
 /node_modules/
 /.exact/
 /dist-windows/
 /app.contract.d.ts
 /local/
 /site/logo.svg
+/site/logo-small.svg
 /.env.local
 /rust-toolchain.toml
 /.cargo/config.toml
