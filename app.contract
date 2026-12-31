@@ -406,9 +406,11 @@ component Koma:
       if loginFailed || (live && unavailable && !exporting):
         column position="absolute" inset=0 align-items="center" justify-content="center" gap=8 background-color="shade":
           if loginFailed:
-            text "Koma couldn’t check Start at login. No screenshot was taken." class=Label
+            text "Koma couldn’t check Start at login. No screenshot was taken." testId="login-failure"
+              class=Label
           else:
-            text "Koma couldn’t display the screenshot. Check that your graphics driver supports Vulkan." class=Label
+            text "Koma couldn’t display the screenshot. Check that your graphics driver supports Vulkan." testId="surface-failure"
+              class=Label
           button "Close" press=finish aria-keyshortcuts="Escape"
       elif live || exporting:
         canvas id="ink"

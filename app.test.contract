@@ -303,6 +303,7 @@ test "text is typed where it was placed, at the text size, and Cancel leaves the
   tap "stage" drag 200 100 from 50 60
   tap "Text"
   tap "stage" drag 0 0 from 100 100
+  expect focused "words"
   type "words" "Hi"
   expect layout "words" left == 100
   expect layout "words" centerY == 112 within 0.5
@@ -871,6 +872,7 @@ test "an unreadable login registration offers a way out without capturing":
   answer events "login" with [] error at 0
   clock settle
   expect sent captureScreens times == 0
+  expect text "login-failure" == "Koma couldn’t check Start at login. No screenshot was taken."
   tap "Close"
   expect sent releaseScreens times == 0
   expect no failures
