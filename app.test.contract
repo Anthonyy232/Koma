@@ -1,13 +1,13 @@
 size 1440x900
 epoch "2026-12-01T04:15:31Z"
 time-zone "America/New_York"
-answer call "captureScreens" with {"left":0,"top":0,"width":1440,"height":900,"pointerX":120,"pointerY":120,"displays":[{"image":"app:/data/modules/screen-capture/0.png","left":0,"top":0,"width":1440,"height":900,"scale":1,"primary":true}]}
+answer call "captureScreens" with { "left": 0, "top": 0, "width": 1440, "height": 900, "pointerX": 120, "pointerY": 120, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 1440, "height": 900, "scale": 1, "primary": true }] }
 answer call "releaseScreens" with true
 answer call "discardPicture" with false
 answer call "writeImage" with null
 answer call "saveScreenshot" with "saved"
-answer events "hotkey" with [at 0 {"registered":true,"reason":"","presses":0}]
-answer events "login" with [at 0 {"enabled":false,"status":"notRegistered","launchedAtLogin":false}]
+answer events "hotkey" with [at 0 { "registered": true, "reason": "", "presses": 0 }]
+answer events "login" with [at 0 { "enabled": false, "status": "notRegistered", "launchedAtLogin": false }]
 
 test "a drag too small to be meant selects nothing":
   clock +1
@@ -121,7 +121,7 @@ test "the bar sits centred under the selection, over it near the display's foot,
   expect state labelAbove == false
 
 test "the bar stays on the pointer's display, centred on it until an area is selected":
-  answer call "captureScreens" with {"left":0,"top":0,"width":1440,"height":900,"pointerX":770,"pointerY":450,"displays":[{"image":"app:/data/modules/screen-capture/0.png","left":300,"top":0,"width":940,"height":900,"scale":1,"primary":false},{"image":"app:/data/modules/screen-capture/1.png","left":0,"top":0,"width":300,"height":900,"scale":1,"primary":true},{"image":"app:/data/modules/screen-capture/2.png","left":1240,"top":0,"width":200,"height":900,"scale":1,"primary":false}]}
+  answer call "captureScreens" with { "left": 0, "top": 0, "width": 1440, "height": 900, "pointerX": 770, "pointerY": 450, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 300, "top": 0, "width": 940, "height": 900, "scale": 1, "primary": false }, { "image": "app:/data/modules/screen-capture/1.png", "left": 0, "top": 0, "width": 300, "height": 900, "scale": 1, "primary": true }, { "image": "app:/data/modules/screen-capture/2.png", "left": 1240, "top": 0, "width": 200, "height": 900, "scale": 1, "primary": false }] }
   clock +1
   clock data
   expect layout "bar" centerX == 770
@@ -131,7 +131,7 @@ test "the bar stays on the pointer's display, centred on it until an area is sel
   expect layout "bar" right == 1232
 
 test "a narrow display keeps the toolbar actions in reach above and below off-centre selections":
-  answer call "captureScreens" with {"left":0,"top":0,"width":720,"height":900,"pointerX":360,"pointerY":450,"displays":[{"image":"app:/data/modules/screen-capture/0.png","left":0,"top":0,"width":720,"height":900,"scale":1,"primary":true}]}
+  answer call "captureScreens" with { "left": 0, "top": 0, "width": 720, "height": 900, "pointerX": 360, "pointerY": 450, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 720, "height": 900, "scale": 1, "primary": true }] }
   size 720x900
   clock +1
   clock data
@@ -150,7 +150,7 @@ test "a narrow display keeps the toolbar actions in reach above and below off-ce
   expect layout "Copy" bottom <= layout "bar" bottom
 
 test "the smallest toolbar keeps the tool and command rows inside the bar":
-  answer call "captureScreens" with {"left":0,"top":0,"width":320,"height":640,"pointerX":160,"pointerY":320,"displays":[{"image":"app:/data/modules/screen-capture/0.png","left":0,"top":0,"width":320,"height":640,"scale":1,"primary":true}]}
+  answer call "captureScreens" with { "left": 0, "top": 0, "width": 320, "height": 640, "pointerX": 160, "pointerY": 320, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 320, "height": 640, "scale": 1, "primary": true }] }
   size 320x640
   clock +1
   clock data
@@ -163,14 +163,14 @@ test "the smallest toolbar keeps the tool and command rows inside the bar":
   expect layout "bar" bottom <= 632
 
 test "the bar stays on the pointer's display when the selection reaches past it or is on another":
-  answer call "captureScreens" with {"left":0,"top":0,"width":1440,"height":900,"pointerX":400,"pointerY":100,"displays":[{"image":"app:/data/modules/screen-capture/0.png","left":0,"top":0,"width":1440,"height":600,"scale":1,"primary":true},{"image":"app:/data/modules/screen-capture/1.png","left":0,"top":600,"width":1440,"height":300,"scale":1,"primary":false}]}
+  answer call "captureScreens" with { "left": 0, "top": 0, "width": 1440, "height": 900, "pointerX": 400, "pointerY": 100, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 1440, "height": 600, "scale": 1, "primary": true }, { "image": "app:/data/modules/screen-capture/1.png", "left": 0, "top": 600, "width": 1440, "height": 300, "scale": 1, "primary": false }] }
   clock +1
   clock data
   tap "stage" drag 200 -690 from 100 700
   expect state barY == 548
 
 test "a selection above the pointer display keeps the toolbar on that display":
-  answer call "captureScreens" with {"left":0,"top":0,"width":1440,"height":900,"pointerX":400,"pointerY":400,"displays":[{"image":"app:/data/modules/screen-capture/0.png","left":0,"top":300,"width":1440,"height":600,"scale":1,"primary":false},{"image":"app:/data/modules/screen-capture/1.png","left":0,"top":0,"width":1440,"height":300,"scale":1,"primary":true}]}
+  answer call "captureScreens" with { "left": 0, "top": 0, "width": 1440, "height": 900, "pointerX": 400, "pointerY": 400, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 300, "width": 1440, "height": 600, "scale": 1, "primary": false }, { "image": "app:/data/modules/screen-capture/1.png", "left": 0, "top": 0, "width": 1440, "height": 300, "scale": 1, "primary": true }] }
   clock +1
   clock data
   tap "stage" drag 200 100 from 600 60
@@ -408,7 +408,7 @@ test "a small crop keeps its desktop while undoing and redoing a stroke":
   expect state marks.0.x1 == 200
 
 test "a fractional-scale display keeps physical coordinates through undo and redo":
-  answer call "captureScreens" with {"left":0,"top":0,"width":1440,"height":900,"pointerX":120,"pointerY":120,"displays":[{"image":"app:/data/modules/screen-capture/0.png","left":0,"top":0,"width":1440,"height":900,"scale":1.5,"primary":true}]}
+  answer call "captureScreens" with { "left": 0, "top": 0, "width": 1440, "height": 900, "pointerX": 120, "pointerY": 120, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 1440, "height": 900, "scale": 1.5, "primary": true }] }
   clock +1
   clock data
   tap "stage" drag 1200 700 from 50 60
@@ -537,7 +537,7 @@ test "with no selection Copy uses the whole desktop":
   expect tree missing "stage"
 
 test "a secondary display can be saved alone and a small drag restores the whole desktop":
-  answer call "captureScreens" with {"left":-720,"top":0,"width":1440,"height":900,"pointerX":100,"pointerY":100,"displays":[{"image":"app:/data/modules/screen-capture/0.png","left":0,"top":0,"width":720,"height":900,"scale":1,"primary":true},{"image":"app:/data/modules/screen-capture/1.png","left":-720,"top":0,"width":720,"height":900,"scale":1,"primary":false}]}
+  answer call "captureScreens" with { "left": -720, "top": 0, "width": 1440, "height": 900, "pointerX": 100, "pointerY": 100, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 720, "height": 900, "scale": 1, "primary": true }, { "image": "app:/data/modules/screen-capture/1.png", "left": -720, "top": 0, "width": 720, "height": 900, "scale": 1, "primary": false }] }
   clock +1
   clock data
   tap "stage" drag 720 900 from 0 0
@@ -634,7 +634,7 @@ test "Save cannot redirect a pending copy":
   expect tree missing "stage"
 
 test "Print Screen cannot replace a hidden capture while it is copying":
-  answer events "hotkey" with [at 0 {"registered":true,"reason":"","presses":0}, at 100 {"registered":true,"reason":"","presses":1}]
+  answer events "hotkey" with [at 0 { "registered": true, "reason": "", "presses": 0 }, at 100 { "registered": true, "reason": "", "presses": 1 }]
   clock +1
   clock data
   defer call "writeImage"
@@ -724,20 +724,20 @@ test "a failed copy can be retried without capturing again":
   expect tree missing "stage"
 
 test "Print Screen reserved by Windows points to Settings":
-  answer events "hotkey" with [at 0 {"registered":false,"reason":"reserved","presses":0}]
+  answer events "hotkey" with [at 0 { "registered": false, "reason": "reserved", "presses": 0 }]
   expect text "login" == "Start at login"
   clock +1
   clock data
   expect text "hotkey" == "Windows is keeping Print Screen for itself. In Settings, under Accessibility, Keyboard, turn off “Use the Print screen key to open screen capture”."
 
 test "an unsupported capture key does not imply another app holds it":
-  answer events "hotkey" with [at 0 {"registered":false,"reason":"unsupported","presses":0}]
+  answer events "hotkey" with [at 0 { "registered": false, "reason": "unsupported", "presses": 0 }]
   clock +1
   clock data
   expect text "hotkey" == "Koma couldn’t register Print Screen."
 
 test "Print Screen held by another app is reported separately":
-  answer events "hotkey" with [at 0 {"registered":false,"reason":"taken","presses":0}]
+  answer events "hotkey" with [at 0 { "registered": false, "reason": "taken", "presses": 0 }]
   clock +1
   clock data
   expect text "hotkey" == "Another app is using Print Screen."
@@ -749,7 +749,7 @@ test "a registered shortcut has no warning and listens to Print Screen":
   expect sent globalShortcut.0.keys == "PrintScreen"
 
 test "minimizing keeps a draft until the capture key starts a new picture":
-  answer events "hotkey" with [at 0 {"registered":true,"reason":"","presses":0}, at 100 {"registered":true,"reason":"","presses":1}]
+  answer events "hotkey" with [at 0 { "registered": true, "reason": "", "presses": 0 }, at 100 { "registered": true, "reason": "", "presses": 1 }]
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -779,7 +779,7 @@ test "minimizing keeps a draft until the capture key starts a new picture":
   expect state words == ""
 
 test "cancel and copy each clear the capture once, and the shortcut brings back a fresh one":
-  answer events "hotkey" with [at 0 {"registered":true,"reason":"","presses":0}, at 100 {"registered":true,"reason":"","presses":1}]
+  answer events "hotkey" with [at 0 { "registered": true, "reason": "", "presses": 0 }, at 100 { "registered": true, "reason": "", "presses": 1 }]
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -813,7 +813,7 @@ test "cancel and copy each clear the capture once, and the shortcut brings back 
   expect sent releaseScreens times == 2
 
 test "the capture key leaves a capture under way alone":
-  answer events "hotkey" with [at 0 {"registered":true,"reason":"","presses":0}, at 100 {"registered":true,"reason":"","presses":1}]
+  answer events "hotkey" with [at 0 { "registered": true, "reason": "", "presses": 0 }, at 100 { "registered": true, "reason": "", "presses": 1 }]
   clock +1
   clock data
   tap "stage" drag 200 100 from 50 60
@@ -831,14 +831,14 @@ test "a change of viewport invalidates the frozen desktop":
   expect sent releaseScreens times == 1
 
 test "a capture that fails draws nothing, and the capture key tries again":
-  answer events "hotkey" with [at 0 {"registered":true,"reason":"","presses":0}, at 100 {"registered":true,"reason":"","presses":1}]
+  answer events "hotkey" with [at 0 { "registered": true, "reason": "", "presses": 0 }, at 100 { "registered": true, "reason": "", "presses": 1 }]
   fail call "captureScreens" as unavailable times 1
   clock +1
   clock data
   clock +1
   expect tree missing "stage"
   expect sent captureScreens times == 1
-  answer call "captureScreens" with {"left":0,"top":0,"width":1440,"height":900,"pointerX":120,"pointerY":120,"displays":[{"image":"app:/data/modules/screen-capture/0.png","left":0,"top":0,"width":1440,"height":900,"scale":1,"primary":true}]}
+  answer call "captureScreens" with { "left": 0, "top": 0, "width": 1440, "height": 900, "pointerX": 120, "pointerY": 120, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 1440, "height": 900, "scale": 1, "primary": true }] }
   clock +100
   clock data
   expect sent captureScreens times == 2
@@ -876,8 +876,8 @@ test "an unreadable login registration offers a way out without capturing":
   expect no failures
 
 test "starting at login waits for the capture key":
-  answer events "login" with [at 0 {"enabled":true,"status":"enabled","launchedAtLogin":true}]
-  answer events "hotkey" with [at 0 {"registered":true,"reason":"","presses":0}, at 100 {"registered":true,"reason":"","presses":1}]
+  answer events "login" with [at 0 { "enabled": true, "status": "enabled", "launchedAtLogin": true }]
+  answer events "hotkey" with [at 0 { "registered": true, "reason": "", "presses": 0 }, at 100 { "registered": true, "reason": "", "presses": 1 }]
   clock +1
   clock data
   expect sent captureScreens times == 0

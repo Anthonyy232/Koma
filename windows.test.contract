@@ -1,5 +1,5 @@
 test "Enter leaves the lettering where it was typed" on windows:
-  answer call "captureScreens" with {"image":"display.png"}
+  answer call "captureScreens" with { "image": "display.png" }
   tap "stage" drag 360 220 from 40 40 mouse
   tap "Text"
   tap "stage" drag 0 0 from 100 100 mouse
