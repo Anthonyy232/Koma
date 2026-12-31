@@ -47,10 +47,3 @@ jobs:
           path: dist-windows/Koma.exe
           if-no-files-found: error
           retention-days: 1
-      - name: Compare text placement on a private Windows desktop
-        if: github.event.pull_request.number == 13
-        shell: pwsh
-        run: |
-          . ./scripts/native.ps1
-          $env:RUSTUP_TOOLCHAIN = Get-ExactToolchain
-          Invoke-Exact test windows windows.test.contract

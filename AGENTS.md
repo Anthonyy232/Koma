@@ -15,6 +15,8 @@ Run `cargo bench --locked --bench editor` for synthetic 1080p and 4K captures. I
 
 On a synthetic Windows desktop, check the portable build against [the migration checklist](https://github.com/Anthonyy232/Koma/issues/15). The hostless tests drive buttons. Check the tool keys, both redo chords, Tab, the arrow keys and right-click in the running app. With the text field focused, check that Ctrl+Z edits text, Ctrl+S leaves the capture open and Escape cancels only the text.
 
+For [text placement](https://github.com/Anthonyy232/Koma/issues/8), type `Ink` over a solid colour. Compare the bounds of the letters relative to the selection before Enter, after Enter and in the saved PNG. Exclude the caret and field border. The field and canvas can shade edge pixels differently.
+
 ## Release notes
 
 Open with the release banner. If users need to act before updating, put a bold **Before updating** notice immediately below it with the steps and what happens if they skip them.
