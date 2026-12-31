@@ -47,3 +47,24 @@ jobs:
           path: dist-windows/Koma.exe
           if-no-files-found: error
           retention-days: 1
+      - name: Compare text placement on a synthetic Windows display
+        if: github.event.pull_request.number == 13
+        shell: pwsh
+        run: |
+          . ./scripts/native.ps1
+          $env:RUSTUP_TOOLCHAIN = Get-ExactToolchain
+          $driver = Get-Item "$env:ProgramFiles\Google\Chrome\Application\*\vk_swiftshader_icd.json" |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          $env:VK_DRIVER_FILES = $driver.FullName
+          $env:Path = "$($driver.DirectoryName);$env:Path"
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Application]::SetHighDpiMode('PerMonitorV2')
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $display = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+          try {
+              $display.Save("$env:RUNNER_TEMP\display.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          } finally {
+              $display.Dispose()
+          }
+          Copy-Item windows.test.contract $env:RUNNER_TEMP
+          Invoke-Exact test windows "$env:RUNNER_TEMP\windows.test.contract"
