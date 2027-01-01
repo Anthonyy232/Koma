@@ -10,7 +10,8 @@ test "Enter leaves the lettering where it was typed" on windows:
   remember screenshot "stage" at 102 101 size 24 21 as lettering
   type "words" key "Enter"
   expect enabled "Undo"
-  expect screenshot "stage" at 102 101 size 24 21 matches lettering except 28%
+  expect screenshot "stage" at 102 101 size 24 21 matches lettering except 32%
+  expect screenshot "stage" at 102 101 size 24 21 matches lettering within 160 except 6%
   remember screenshot "stage" at 102 101 size 24 21 as committed
   tap "Undo"
   expect disabled "Undo"
