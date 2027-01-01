@@ -82,13 +82,16 @@ jobs:
                   }
               }
           }
-          Invoke-Exact test windows "$env:RUNNER_TEMP\windows.test.contract"
-          if ($copy) {
-              if (!(Wait-Job $copy -Timeout 5)) { throw 'Koma test process not found' }
-              Receive-Job $copy -ErrorAction Stop
+          try {
+              Invoke-Exact test windows "$env:RUNNER_TEMP\windows.test.contract"
+          } finally {
+              if ($copy) {
+                  if (!(Wait-Job $copy -Timeout 5)) { throw 'Koma test process not found' }
+                  Receive-Job $copy -ErrorAction Stop
+              }
           }
       - name: Save the synthetic display test build for Windows Sandbox
-        if: github.event.pull_request.number == 16
+        if: ${{ !cancelled() && github.event.pull_request.number == 16 }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Koma-Sandbox
