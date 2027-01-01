@@ -1,5 +1,5 @@
 test "Enter leaves the lettering where it was typed" on windows:
-  answer call "captureScreens" with { "image": "display.png" }
+  answer call "captureScreens" with { "image": "left.png" }
   tap "stage" drag 360 220 from 40 40 mouse
   tap "Text"
   remember screenshot "stage" at 102 101 size 24 21 as blank
@@ -17,3 +17,14 @@ test "Enter leaves the lettering where it was typed" on windows:
   expect screenshot "stage" at 102 101 size 24 21 matches blank
   tap "Redo"
   expect screenshot "stage" at 102 101 size 24 21 matches committed
+
+test "Pixelation blends the edge of both displays and Undo restores the join" on windows:
+  answer call "captureScreens" with { "displays": [{ "image": "left.png", "left": -720, "top": 0, "scale": 1.5, "primary": false }, { "image": "primary.png", "left": 0, "top": 0, "scale": 1, "primary": true }], "pointerX": -600, "pointerY": 40 }
+  tap "stage" drag 800 400 from 120 40 mouse
+  tap "Pixelate"
+  remember screenshot "stage" at 606 106 size 8 8 as gray
+  remember screenshot "stage" at 680 200 size 80 40 as original
+  tap "stage" drag 80 40 from 680 200 mouse
+  expect screenshot "stage" at 716 216 size 8 8 matches gray within 48
+  tap "Undo"
+  expect screenshot "stage" at 680 200 size 80 40 matches original

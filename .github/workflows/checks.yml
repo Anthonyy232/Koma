@@ -41,7 +41,7 @@ jobs:
             printf '%s\n' "$changes"
             exit 1
           fi
-      - name: Compare text placement on a synthetic Windows display
+      - name: Check text placement and edits across synthetic Windows displays
         shell: pwsh
         run: |
           . ./scripts/native.ps1
@@ -52,13 +52,17 @@ jobs:
           # Elevated Windows runners ignore VK_DRIVER_FILES.
           [Microsoft.Win32.Registry]::SetValue('HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\Drivers', $driver.FullName, 0)
           $env:Path = "$($driver.DirectoryName);$env:Path"
-          Add-Type -AssemblyName System.Windows.Forms
-          [System.Windows.Forms.Application]::SetHighDpiMode('PerMonitorV2')
-          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $display = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+          Add-Type -AssemblyName System.Drawing
+          $display = [System.Drawing.Bitmap]::new(720, 900, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+          $graphics = [System.Drawing.Graphics]::FromImage($display)
           try {
-              $display.Save("$env:RUNNER_TEMP\display.png", [System.Drawing.Imaging.ImageFormat]::Png)
+              $graphics.Clear([System.Drawing.Color]::Black)
+              $graphics.FillRectangle([System.Drawing.Brushes]::Gray, 600, 100, 20, 20)
+              $display.Save("$env:RUNNER_TEMP\left.png", [System.Drawing.Imaging.ImageFormat]::Png)
+              $graphics.Clear([System.Drawing.Color]::White)
+              $display.Save("$env:RUNNER_TEMP\primary.png", [System.Drawing.Imaging.ImageFormat]::Png)
           } finally {
+              $graphics.Dispose()
               $display.Dispose()
           }
           Copy-Item windows.test.contract $env:RUNNER_TEMP
