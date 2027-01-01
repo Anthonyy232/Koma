@@ -537,8 +537,8 @@ test "with no selection Copy uses the whole desktop":
   expect sent releaseScreens times == 1
   expect tree missing "stage"
 
-test "a secondary display can be saved alone and a small drag restores the whole desktop":
-  answer call "captureScreens" with { "left": -720, "top": 0, "width": 1440, "height": 900, "pointerX": 100, "pointerY": 100, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 720, "height": 900, "scale": 1, "primary": true }, { "image": "app:/data/modules/screen-capture/1.png", "left": -720, "top": 0, "width": 720, "height": 900, "scale": 1, "primary": false }] }
+test "a scaled display left of the primary can be saved alone and a small drag restores the whole desktop":
+  answer call "captureScreens" with { "left": -720, "top": 0, "width": 1440, "height": 900, "pointerX": 100, "pointerY": 100, "displays": [{ "image": "app:/data/modules/screen-capture/0.png", "left": 0, "top": 0, "width": 720, "height": 900, "scale": 1, "primary": true }, { "image": "app:/data/modules/screen-capture/1.png", "left": -720, "top": 0, "width": 720, "height": 900, "scale": 1.5, "primary": false }] }
   clock +1
   clock data
   tap "stage" drag 720 900 from 0 0
