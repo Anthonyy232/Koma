@@ -41,6 +41,14 @@ jobs:
             printf '%s\n' "$changes"
             exit 1
           fi
+      - name: Save the verified build for native Windows testing
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Koma-Windows
+          path: dist-windows/Koma.exe
+          if-no-files-found: error
+          retention-days: 1
       - name: Compare text placement on a synthetic Windows display
         shell: pwsh
         run: |
