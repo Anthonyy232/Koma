@@ -60,7 +60,7 @@ jobs:
               $graphics.FillRectangle([System.Drawing.Brushes]::Gray, 600, 100, 20, 20)
               $display.Save("$env:RUNNER_TEMP\left.png", [System.Drawing.Imaging.ImageFormat]::Png)
               $graphics.Clear([System.Drawing.Color]::White)
-              $display.Save("$env:RUNNER_TEMP\right.png", [System.Drawing.Imaging.ImageFormat]::Png)
+              $display.Save("$env:RUNNER_TEMP\primary.png", [System.Drawing.Imaging.ImageFormat]::Png)
           } finally {
               $graphics.Dispose()
               $display.Dispose()
