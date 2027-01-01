@@ -48,7 +48,9 @@ jobs:
           $env:RUSTUP_TOOLCHAIN = Get-ExactToolchain
           $driver = Get-Item "$env:ProgramFiles\Google\Chrome\Application\*\vk_swiftshader_icd.json" |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1
-          $env:VK_DRIVER_FILES = $driver.FullName
+          if (!$driver) { throw 'Chrome SwiftShader driver not found' }
+          # Elevated Windows runners ignore VK_DRIVER_FILES.
+          [Microsoft.Win32.Registry]::SetValue('HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\Drivers', $driver.FullName, 0)
           $env:Path = "$($driver.DirectoryName);$env:Path"
           Add-Type -AssemblyName System.Windows.Forms
           [System.Windows.Forms.Application]::SetHighDpiMode('PerMonitorV2')
