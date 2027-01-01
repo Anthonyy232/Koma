@@ -62,4 +62,10 @@ jobs:
               $display.Dispose()
           }
           Copy-Item windows.test.contract $env:RUNNER_TEMP
-          Invoke-Exact test windows "$env:RUNNER_TEMP\windows.test.contract"
+          try {
+              Invoke-Exact test windows "$env:RUNNER_TEMP\windows.test.contract"
+          } catch {
+              Write-Host $_
+              scripts/measure-text.ps1
+              throw
+          }
