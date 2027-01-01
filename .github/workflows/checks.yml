@@ -60,41 +60,10 @@ jobs:
               $graphics.FillRectangle([System.Drawing.Brushes]::Gray, 600, 100, 20, 20)
               $display.Save("$env:RUNNER_TEMP\left.png", [System.Drawing.Imaging.ImageFormat]::Png)
               $graphics.Clear([System.Drawing.Color]::White)
-              $display.Save("$env:RUNNER_TEMP\primary.png", [System.Drawing.Imaging.ImageFormat]::Png)
+              $display.Save("$env:RUNNER_TEMP\right.png", [System.Drawing.Imaging.ImageFormat]::Png)
           } finally {
               $graphics.Dispose()
               $display.Dispose()
           }
           Copy-Item windows.test.contract $env:RUNNER_TEMP
-          if ($env:GITHUB_REF -eq 'refs/pull/16/merge') {
-              $sandbox = New-Item -ItemType Directory "$env:RUNNER_TEMP\Koma-Sandbox"
-              $copy = Start-ThreadJob -ArgumentList $sandbox.FullName -ScriptBlock {
-                  param($destination)
-                  $ErrorActionPreference = 'Stop'
-                  while ($true) {
-                      $path = (Get-Process -Name Koma -ErrorAction SilentlyContinue | Select-Object -First 1).Path
-                      if ($path) {
-                          $dir = Split-Path $path
-                          Copy-Item -Path $path, "$dir\app.exact", "$dir\*.dll" -Destination $destination
-                          return
-                      }
-                      Start-Sleep -Milliseconds 200
-                  }
-              }
-          }
-          try {
-              Invoke-Exact test windows "$env:RUNNER_TEMP\windows.test.contract"
-          } finally {
-              if ($copy) {
-                  if (!(Wait-Job $copy -Timeout 5)) { throw 'Koma test process not found' }
-                  Receive-Job $copy -ErrorAction Stop
-              }
-          }
-      - name: Save the synthetic display test build for Windows Sandbox
-        if: ${{ !cancelled() && github.event.pull_request.number == 16 }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: Koma-Sandbox
-          path: ${{ runner.temp }}/Koma-Sandbox
-          if-no-files-found: error
-          retention-days: 1
+          Invoke-Exact test windows "$env:RUNNER_TEMP\windows.test.contract"
