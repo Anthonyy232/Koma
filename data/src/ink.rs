@@ -151,7 +151,7 @@ fn text(
         let height = image.height() as i32;
         let data = image.data_mut().as_chunks_mut::<4>().0;
         for run in buffer.layout_runs() {
-            let baseline = (y - size / 2.0 + run.line_y).floor();
+            let baseline = (y - size / 2.0 + run.line_y).round();
             for glyph in run.glyphs {
                 let glyph = glyph.physical((x, baseline), 1.0);
                 cache.with_pixels(fonts, glyph.cache_key, color, |dx, dy, ink| {

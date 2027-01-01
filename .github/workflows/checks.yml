@@ -41,31 +41,28 @@ jobs:
             printf '%s\n' "$changes"
             exit 1
           fi
-      - name: Save the verified executable for Windows Sandbox
-        if: github.event.pull_request.number == 13
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: Koma-Windows
-          path: dist-windows/Koma.exe
-          if-no-files-found: error
-          retention-days: 1
-      - name: Compare text placement on a synthetic Windows display
-        if: github.event.pull_request.number == 13
+      - name: Check text placement and edits across synthetic Windows displays
         shell: pwsh
         run: |
           . ./scripts/native.ps1
           $env:RUSTUP_TOOLCHAIN = Get-ExactToolchain
           $driver = Get-Item "$env:ProgramFiles\Google\Chrome\Application\*\vk_swiftshader_icd.json" |
             Sort-Object LastWriteTime -Descending | Select-Object -First 1
-          $env:VK_DRIVER_FILES = $driver.FullName
+          if (!$driver) { throw 'Chrome SwiftShader driver not found' }
+          # Elevated Windows runners ignore VK_DRIVER_FILES.
+          [Microsoft.Win32.Registry]::SetValue('HKEY_LOCAL_MACHINE\SOFTWARE\Khronos\Vulkan\Drivers', $driver.FullName, 0)
           $env:Path = "$($driver.DirectoryName);$env:Path"
-          Add-Type -AssemblyName System.Windows.Forms
-          [System.Windows.Forms.Application]::SetHighDpiMode('PerMonitorV2')
-          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $display = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+          Add-Type -AssemblyName System.Drawing
+          $display = [System.Drawing.Bitmap]::new(720, 900, [System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+          $graphics = [System.Drawing.Graphics]::FromImage($display)
           try {
-              $display.Save("$env:RUNNER_TEMP\display.png", [System.Drawing.Imaging.ImageFormat]::Png)
+              $graphics.Clear([System.Drawing.Color]::Black)
+              $graphics.FillRectangle([System.Drawing.Brushes]::Gray, 600, 100, 20, 20)
+              $display.Save("$env:RUNNER_TEMP\left.png", [System.Drawing.Imaging.ImageFormat]::Png)
+              $graphics.Clear([System.Drawing.Color]::White)
+              $display.Save("$env:RUNNER_TEMP\primary.png", [System.Drawing.Imaging.ImageFormat]::Png)
           } finally {
+              $graphics.Dispose()
               $display.Dispose()
           }
           Copy-Item windows.test.contract $env:RUNNER_TEMP

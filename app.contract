@@ -437,7 +437,8 @@ component Koma:
             height=(h + 2)
             box-sizing="border-box"
             border="1px solid hud.ink"
-          text `${round(w * scale)} × ${round(h * scale)}` class=Label
+          text `${round(w * scale)} × ${round(h * scale)}` testId="selection-size"
+            class=Label
             border-radius=cellRadius()
             position="absolute"
             left=(labelAbove ? x : x + labelInset())
